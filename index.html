@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Batch-blur avatars and names on LINE, Threads, or Instagram chat screenshots, draw extra redaction boxes, align overlap seams, and export a seamless long PNG locally in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Chat Blur Stitch">
+  <meta property="og:description" content="Redact chat screenshot avatars, names, and handles, then stitch up to 6 screenshots into one clean PNG — 100% local, zero uploads.">
+  <title>Chat Blur Stitch</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand-row">
+        <strong id="appTitle" class="app-title">Chat Blur Stitch</strong>
+        <span class="ver-group" dir="ltr">
+          <small id="version"></small>
+          <span class="byline">by TaiOne</span>
+        </span>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <main id="workspace" class="workspace is-empty">
+      <!-- Empty state: 1-second usable import zone -->
+      <section id="emptyState" class="empty-state" aria-label="Import screenshots">
+        <div id="dropZone" class="drop-zone">
+          <svg class="hero-icon" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="7" width="36" height="15" rx="4"/>
+            <rect x="10" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.22" stroke="none"/>
+            <line x1="21" y1="12.5" x2="35" y2="12.5"/>
+            <line x1="21" y1="16.5" x2="30" y2="16.5"/>
+            <line x1="5" y1="26" x2="43" y2="26" stroke-dasharray="3 3"/>
+            <rect x="6" y="30" width="36" height="11" rx="4"/>
+            <rect x="10" y="32" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.22" stroke="none"/>
+            <line x1="21" y1="35.5" x2="33" y2="35.5"/>
+          </svg>
+          <h1 data-text="emptyTitle">Redact &amp; stitch chat screenshots</h1>
+          <p class="empty-desc" data-text="emptyDesc">Import 1–6 screenshots from LINE, Threads, or Instagram. Batch-blur avatars and headers, draw extra masks, adjust overlap seams, and export a PNG locally.</p>
+          <div class="empty-actions">
+            <button id="pickBtn" type="button" class="btn btn-primary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span data-text="importImages">Choose screenshots</span>
+            </button>
+            <button id="sampleBtn" type="button" class="btn btn-secondary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="3 2"/><circle cx="8" cy="7.5" r="1.5" fill="currentColor" stroke="none"/><circle cx="8" cy="16.5" r="1.5" fill="currentColor" stroke="none"/></svg>
+              <span data-text="loadSample">Try sample chat</span>
+            </button>
+          </div>
+          <p class="privacy-line">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-text="localOnly">100% local in your browser · Zero uploads · Safe PNG downscaling</span>
+          </p>
+        </div>
+      </section>
+
+      <!-- Active editor -->
+      <div id="editorLayout" class="editor-layout" hidden>
+        <!-- Preview column -->
+        <section class="preview-pane" aria-label="Preview canvas">
+          <div class="canvas-toolbar">
+            <div class="mode-switch" role="group" aria-label="Canvas interaction mode">
+              <button id="modeScroll" type="button" class="seg-btn is-active" aria-pressed="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><polyline points="7 10 12 5 17 10"/><polyline points="7 14 12 19 17 14"/></svg>
+                <span data-text="modeScroll">Scroll</span>
+              </button>
+              <button id="modeDraw" type="button" class="seg-btn" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="4 3"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
+                <span data-text="modeDraw">Draw mask</span>
+              </button>
+            </div>
+            <div class="toolbar-right">
+              <button id="undoBtn" type="button" class="icon-text-btn" disabled>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-6.7L3 9"/></svg>
+                <span data-text="undo">Undo</span>
+              </button>
+              <button id="addMoreBtn" type="button" class="icon-text-btn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span data-text="addMore">Add</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="canvasStage" class="canvas-stage">
+            <canvas id="editorCanvas" aria-label="Chat screenshot redaction and stitch preview"></canvas>
+            <div id="boxActionBar" class="box-action-bar" hidden>
+              <span id="boxActionLabel" class="tabular"></span>
+              <button id="deleteBoxBtn" type="button" class="chip-btn chip-danger" data-text="deleteBox">Remove mask</button>
+            </div>
+          </div>
+
+          <p id="canvasHint" class="canvas-hint" data-text="hintScroll">Scroll to inspect the stitched strip, or switch to Draw mask to drag over names and handles.</p>
+        </section>
+
+        <!-- Control column (desktop side panel / mobile tabbed panel) -->
+        <aside class="control-pane" aria-label="Editing controls">
+          <div class="mobile-tabs" role="tablist" aria-label="Tool sections">
+            <button id="tabMask" type="button" role="tab" aria-selected="true" aria-controls="panelMask" class="tab-btn is-active" data-text="tabMask">Redact</button>
+            <button id="tabSeam" type="button" role="tab" aria-selected="false" aria-controls="panelSeam" class="tab-btn" data-text="tabSeam">Seams</button>
+            <button id="tabExport" type="button" role="tab" aria-selected="false" aria-controls="panelExport" class="tab-btn" data-text="tabExport">Export</button>
+          </div>
+
+          <!-- Panel 1: Batch redaction -->
+          <section id="panelMask" class="ctrl-panel is-active" role="tabpanel" aria-labelledby="tabMask">
+            <h2 class="panel-title" data-text="batchTitle">Batch Redaction</h2>
+
+            <div class="control-group">
+              <div class="label-row">
+                <span data-text="maskStyle">Mask style</span>
+              </div>
+              <div class="seg-row" role="group" aria-label="Mask style">
+                <button id="styleMosaic" type="button" class="seg-btn is-active" aria-pressed="true" data-text="styleMosaic">Mosaic</button>
+                <button id="styleSolid" type="button" class="seg-btn" aria-pressed="false" data-text="styleSolid">Solid</button>
+              </div>
+            </div>
+
+            <div id="mosaicRow" class="control-group">
+              <div class="label-row">
+                <label for="maskSizeRange" data-text="mosaicSize">Block size</label>
+                <output id="maskSizeVal" class="tabular" dir="ltr">14 px</output>
+              </div>
+              <input id="maskSizeRange" type="range" min="6" max="32" step="1" value="14">
+            </div>
+
+            <div id="colorRow" class="control-group" hidden>
+              <div class="label-row">
+                <span data-text="solidColor">Mask color</span>
+              </div>
+              <div class="swatch-row">
+                <button id="colorSlate" type="button" class="swatch-btn is-active" data-color="#5e6460" aria-label="Slate gray"></button>
+                <button id="colorInk" type="button" class="swatch-btn" data-color="#252b27" aria-label="Charcoal"></button>
+                <button id="colorPaper" type="button" class="swatch-btn" data-color="#e9e7e0" aria-label="Warm white"></button>
+                <button id="colorPine" type="button" class="swatch-btn" data-color="#2f5243" aria-label="Deep pine"></button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="label-row">
+                <label for="avatarRange" data-text="avatarWidth">Left avatar column</label>
+                <output id="avatarVal" class="tabular" dir="ltr">0%</output>
+              </div>
+              <input id="avatarRange" type="range" min="0" max="28" step="0.5" value="0">
+            </div>
+
+            <div class="control-group">
+              <div class="label-row">
+                <label for="headerRange" data-text="headerHeight">Top name bar</label>
+                <output id="headerVal" class="tabular" dir="ltr">0%</output>
+              </div>
+              <input id="headerRange" type="range" min="0" max="22" step="0.5" value="0">
+            </div>
+
+            <label class="toggle-row" for="headerAllChk">
+              <input id="headerAllChk" type="checkbox" checked>
+              <span data-text="headerAll">Apply top bar mask to all screenshots</span>
+            </label>
+
+            <div class="control-group box-summary">
+              <div class="label-row">
+                <span data-text="manualMasks">Extra manual masks</span>
+                <output id="boxCountVal" class="tabular" dir="ltr">0</output>
+              </div>
+              <div class="inline-actions">
+                <button id="clearBoxesBtn" type="button" class="btn btn-ghost btn-sm" disabled data-text="clearBoxes">Clear manual masks</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Panel 2: Order & Seam Cropping -->
+          <section id="panelSeam" class="ctrl-panel" role="tabpanel" aria-labelledby="tabSeam">
+            <h2 class="panel-title" data-text="seamTitle">Order &amp; Overlap Seams</h2>
+
+            <ul id="imageList" class="image-list" aria-label="Screenshot list"></ul>
+
+            <div id="seamControls" class="seam-controls">
+              <p class="panel-note" data-text="seamNote">Trim overlapping bars and duplicate messages. Dotted guides never appear in the exported PNG.</p>
+              <label class="toggle-row" for="showGuidesChk">
+                <input id="showGuidesChk" type="checkbox" checked>
+                <span data-text="showGuides">Show seam guides in preview</span>
+              </label>
+              <div id="seamEditorList" class="seam-editor-list"></div>
+              <div class="inline-actions">
+                <button id="resetCropsBtn" type="button" class="btn btn-ghost btn-sm" data-text="resetCrops">Reset all trims</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Panel 3: Safe Export & Reset -->
+          <section id="panelExport" class="ctrl-panel" role="tabpanel" aria-labelledby="tabExport">
+            <h2 class="panel-title" data-text="exportTitle">Export PNG</h2>
+
+            <div class="control-group">
+              <div class="label-row">
+                <span data-text="maxWidthLabel">Max width</span>
+              </div>
+              <div class="seg-row" role="group" aria-label="Maximum output width">
+                <button id="width720" type="button" class="seg-btn" aria-pressed="false" dir="ltr">720px</button>
+                <button id="width1080" type="button" class="seg-btn is-active" aria-pressed="true" dir="ltr">1080px</button>
+                <button id="width1440" type="button" class="seg-btn" aria-pressed="false" dir="ltr">1440px</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="label-row">
+                <span data-text="outputMode">Long image mode</span>
+              </div>
+              <div class="seg-row" role="group" aria-label="Long image export mode">
+                <button id="outSingle" type="button" class="seg-btn is-active" aria-pressed="true" data-text="outSingle">Single PNG</button>
+                <button id="outSplit" type="button" class="seg-btn" aria-pressed="false" data-text="outSplit">Auto-split</button>
+              </div>
+            </div>
+
+            <div id="exportMeta" class="export-meta" role="status" aria-live="polite">
+              <span id="exportDim" class="tabular" dir="ltr">—</span>
+              <span id="exportSafety" class="safety-badge"></span>
+            </div>
+
+            <div class="export-actions">
+              <button id="exportBtn" type="button" class="btn btn-primary btn-block">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span data-text="exportPng">Download PNG</span>
+              </button>
+              <button id="copyImgBtn" type="button" class="btn btn-secondary btn-block">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span data-text="copyPng">Copy image</span>
+              </button>
+            </div>
+
+            <div class="danger-zone">
+              <button id="resetAllBtn" type="button" class="btn btn-danger-ghost btn-sm" data-text="clear">Clear all</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <input id="fileInput" type="file" accept="image/*" multiple hidden>
+    </main>
+  </div>
+
+  <!-- Non-shifting floating toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Global error escape hatch -->
+  <div id="errorBar" class="error-bar" role="alert" hidden>
+    <span data-text="unexpectedError">Something went wrong.</span>
+    <button id="recoverBtn" type="button" class="chip-btn" data-text="resetReload">Reset &amp; reload</button>
+  </div>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <!-- R053: Share button at top of Help for personal privacy utility -->
+    <div class="share-box">
+      <button id="shareBtn" type="button" class="btn btn-secondary btn-block">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
+        <span data-text="shareTool">Share this tool</span>
+      </button>
+    </div>
+
+    <div class="help-body">
+      <p data-text="helpIntro"></p>
+      <p data-text="helpBatch"></p>
+      <p data-text="helpManual"></p>
+      <p data-text="helpSeams"></p>
+      <p data-text="helpSafety"></p>
+      <p data-text="helpPrivacy"></p>
+    </div>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="chat-blur.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <p class="more-apps-row">
+      <a id="moreApps" class="more-apps-link" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Explore more apps by TaiOne ↗</a>
+    </p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+    </footer>
+  </dialog>
+</body>
+</html>

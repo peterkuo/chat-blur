@@ -1,0 +1,1496 @@
+'use strict';
+
+// --- Constants & Safety Limits ---
+const MAX_IMAGES = 6;
+const IMPORT_MAX_WIDTH = 1440;
+const MAX_EXPORT_PIXELS = 12000000; // Well below iOS Safari's ~16.7 MP canvas limit
+const MAX_EXPORT_HEIGHT = 14000;    // Safe height below browser 16384 px limits
+const MAX_UNDO = 30;
+const SCHEMA_VERSION = 1;
+const LANG_KEY = 'chat-blur.language';
+const PREF_KEY = 'chat-blur.prefs';
+const PUBLIC_URL = 'https://peterkuo.github.io/chat-blur/';
+
+const DEFAULT_PREFS = {
+  schemaVersion: SCHEMA_VERSION,
+  maskStyle: 'mosaic',
+  mosaicSize: 14,
+  solidColor: '#5e6460',
+  avatarPct: 0,
+  headerPct: 0,
+  headerAll: true,
+  maxWidth: 1080,
+  exportMode: 'single',
+  showGuides: true
+};
+
+const el = id => document.getElementById(id);
+const dialog = el('helpDialog');
+const language = el('language');
+const fileInput = el('fileInput');
+const canvas = el('editorCanvas');
+const ctx = canvas.getContext('2d');
+
+// --- Language setup ---
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem(LANG_KEY)); } catch {}
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function t(key, vars) {
+  const dict = messages[currentLang()] || messages.en;
+  let str = dict[key] !== undefined ? dict[key] : (messages.en[key] || key);
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replaceAll('{' + k + '}', String(v));
+    }
+  }
+  return str;
+}
+
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) {
+  language.add(new Option(text.name, code));
+}
+
+// --- Safe Local Preferences ---
+function clamp(num, min, max, fallback) {
+  const n = Number(num);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREF_KEY);
+    if (!raw) return { ...DEFAULT_PREFS };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_PREFS };
+    const validColors = ['#5e6460', '#252b27', '#e9e7e0', '#2f5243'];
+    const validWidths = [720, 1080, 1440];
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      maskStyle: parsed.maskStyle === 'solid' ? 'solid' : 'mosaic',
+      mosaicSize: Math.round(clamp(parsed.mosaicSize, 6, 32, DEFAULT_PREFS.mosaicSize)),
+      solidColor: validColors.includes(parsed.solidColor) ? parsed.solidColor : DEFAULT_PREFS.solidColor,
+      avatarPct: Math.round(clamp(parsed.avatarPct, 0, 28, 0) * 2) / 2,
+      headerPct: Math.round(clamp(parsed.headerPct, 0, 22, 0) * 2) / 2,
+      headerAll: typeof parsed.headerAll === 'boolean' ? parsed.headerAll : true,
+      maxWidth: validWidths.includes(Number(parsed.maxWidth)) ? Number(parsed.maxWidth) : 1080,
+      exportMode: parsed.exportMode === 'split' ? 'split' : 'single',
+      showGuides: typeof parsed.showGuides === 'boolean' ? parsed.showGuides : true
+    };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+}
+
+function savePrefs() {
+  try {
+    localStorage.setItem(PREF_KEY, JSON.stringify({ ...state.prefs, schemaVersion: SCHEMA_VERSION }));
+  } catch {}
+}
+
+// --- Application State (images strictly in memory, never in storage) ---
+let nextImgId = 1;
+const state = {
+  prefs: loadPrefs(),
+  images: [], // [{ id, name, w, h, canvas, thumbUrl, cropTop, cropBottom, boxes: [{x,y,w,h}] }]
+  toolMode: 'scroll', // 'scroll' | 'draw'
+  selectedBox: null,  // { imgIdx, boxIdx }
+  draftBox: null,     // { imgIdx, x, y, w, h }
+  undoStack: [],
+  layout: [],         // [{ imgIdx, y, h, scale, cropTopPx, cropBottomPx }]
+  previewScale: 1
+};
+
+function hasActiveWork() {
+  return state.images.length > 0;
+}
+
+// --- Undo Helpers ---
+function snapshotState() {
+  return {
+    prefs: { ...state.prefs },
+    images: state.images.map(img => ({
+      ref: img,
+      cropTop: img.cropTop,
+      cropBottom: img.cropBottom,
+      boxes: img.boxes.map(b => ({ ...b }))
+    }))
+  };
+}
+
+function pushUndo() {
+  state.undoStack.push(snapshotState());
+  if (state.undoStack.length > MAX_UNDO) state.undoStack.shift();
+  el('undoBtn').disabled = false;
+}
+
+function undo() {
+  const prev = state.undoStack.pop();
+  if (!prev) return;
+  state.prefs = { ...DEFAULT_PREFS, ...prev.prefs };
+  state.images = prev.images.map(entry => {
+    entry.ref.cropTop = entry.cropTop;
+    entry.ref.cropBottom = entry.cropBottom;
+    entry.ref.boxes = entry.boxes.map(b => ({ ...b }));
+    return entry.ref;
+  });
+  state.selectedBox = null;
+  savePrefs();
+  syncControlsFromState();
+  renderAll();
+  el('undoBtn').disabled = state.undoStack.length === 0;
+  showToast(t('toastUndone'));
+}
+
+// --- Toast ---
+let toastTimer = null;
+function showToast(msg) {
+  const node = el('toast');
+  node.textContent = msg;
+  node.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.hidden = true; }, 1900);
+}
+
+// --- Translation ---
+function translate() {
+  const code = currentLang();
+  const dict = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = dict.appTitle;
+  el('appTitle').textContent = dict.appTitle;
+  el('version').textContent = RELEASE + ' · Beta';
+  language.options[0].textContent = dict.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) {
+    const node = el(id);
+    if (node) node.setAttribute('aria-label', dict[id]);
+  }
+  el('colorSlate').setAttribute('aria-label', dict.colorSlate);
+  el('colorInk').setAttribute('aria-label', dict.colorInk);
+  el('colorPaper').setAttribute('aria-label', dict.colorPaper);
+  el('colorPine').setAttribute('aria-label', dict.colorPine);
+
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (dict[key] !== undefined) node.textContent = dict[key];
+  }
+  updateHint();
+  updateBoxBar();
+  renderLists();
+  updateExportMeta();
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem(LANG_KEY, choice);
+    else localStorage.removeItem(LANG_KEY);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+// --- Geometry & Safe Export Plan ---
+function computeExportPlan() {
+  const empty = { outW: 0, totalH: 0, totalMP: 0, scaled: false, scaleFactor: 1, slices: [], parts: 0 };
+  if (!state.images.length) return empty;
+
+  const baseW = Math.min(state.prefs.maxWidth, Math.max(...state.images.map(i => i.w)));
+  const rawSegments = state.images.map((img, idx) => {
+    const scale = baseW / img.w;
+    const scaledH = Math.max(1, Math.round(img.h * scale));
+    const cropTopPx = Math.round(scaledH * (img.cropTop / 100));
+    const cropBottomPx = Math.round(scaledH * (img.cropBottom / 100));
+    const visH = Math.max(24, scaledH - cropTopPx - cropBottomPx);
+    return { imgIdx: idx, img, w: baseW, scaledH, cropTopPx, cropBottomPx, visH };
+  });
+
+  const rawTotalH = rawSegments.reduce((sum, s) => sum + s.visH, 0);
+
+  if (state.prefs.exportMode === 'split') {
+    const maxSliceH = Math.max(200, Math.min(MAX_EXPORT_HEIGHT, Math.floor(MAX_EXPORT_PIXELS / baseW)));
+    const slices = [];
+    let current = [];
+    let curH = 0;
+
+    for (const seg of rawSegments) {
+      let consumed = 0;
+      while (consumed < seg.visH) {
+        const remaining = seg.visH - consumed;
+        const space = maxSliceH - curH;
+        if (space <= 0) {
+          slices.push({ h: curH, items: current });
+          current = [];
+          curH = 0;
+          continue;
+        }
+        const take = Math.min(remaining, space);
+        current.push({
+          imgIdx: seg.imgIdx,
+          img: seg.img,
+          w: baseW,
+          scaledH: seg.scaledH,
+          cropTopPx: seg.cropTopPx,
+          sliceOffsetInVis: consumed,
+          takeH: take,
+          destY: curH
+        });
+        curH += take;
+        consumed += take;
+      }
+    }
+    if (current.length) slices.push({ h: curH, items: current });
+    return {
+      outW: baseW,
+      totalH: rawTotalH,
+      totalMP: (baseW * rawTotalH) / 1000000,
+      scaled: false,
+      scaleFactor: 1,
+      slices,
+      parts: slices.length
+    };
+  }
+
+  // Single PNG mode: clamp both total pixels and total height safely
+  let factor = 1;
+  if (rawTotalH > MAX_EXPORT_HEIGHT) {
+    factor = Math.min(factor, MAX_EXPORT_HEIGHT / rawTotalH);
+  }
+  if (baseW * rawTotalH * factor * factor > MAX_EXPORT_PIXELS) {
+    factor = Math.min(factor, Math.sqrt(MAX_EXPORT_PIXELS / (baseW * rawTotalH)));
+  }
+  const scaled = factor < 0.999;
+  const outW = Math.max(120, Math.floor(baseW * factor));
+  const items = [];
+  let y = 0;
+  for (const seg of rawSegments) {
+    const scaledH = Math.max(1, Math.round(seg.img.h * (outW / seg.img.w)));
+    const cropTopPx = Math.round(scaledH * (seg.img.cropTop / 100));
+    const cropBottomPx = Math.round(scaledH * (seg.img.cropBottom / 100));
+    const visH = Math.max(16, scaledH - cropTopPx - cropBottomPx);
+    items.push({
+      imgIdx: seg.imgIdx,
+      img: seg.img,
+      w: outW,
+      scaledH,
+      cropTopPx,
+      sliceOffsetInVis: 0,
+      takeH: visH,
+      destY: y
+    });
+    y += visH;
+  }
+  // Guarantee strict upper bound after rounding
+  const finalH = Math.min(y, MAX_EXPORT_HEIGHT);
+  return {
+    outW,
+    totalH: finalH,
+    totalMP: (outW * finalH) / 1000000,
+    scaled,
+    scaleFactor: factor,
+    slices: [{ h: finalH, items }],
+    parts: 1
+  };
+}
+
+// --- Redaction Drawing ---
+const scratchCanvas = document.createElement('canvas');
+const scratchCtx = scratchCanvas.getContext('2d');
+
+function applyMaskRect(targetCtx, imgCanvas, destX, destY, destW, destH, srcRect, prefs) {
+  if (destW <= 0.5 || destH <= 0.5) return;
+  if (prefs.maskStyle === 'solid') {
+    targetCtx.fillStyle = prefs.solidColor;
+    targetCtx.fillRect(destX, destY, destW, destH);
+    return;
+  }
+  // True irreversible pixel mosaic via downscale + nearest-neighbor upscale
+  const block = Math.max(4, Math.round(prefs.mosaicSize));
+  const sw = Math.max(1, Math.round(destW / block));
+  const sh = Math.max(1, Math.round(destH / block));
+  if (scratchCanvas.width !== sw) scratchCanvas.width = sw;
+  if (scratchCanvas.height !== sh) scratchCanvas.height = sh;
+  scratchCtx.imageSmoothingEnabled = true;
+  scratchCtx.drawImage(
+    imgCanvas,
+    srcRect.x, srcRect.y, Math.max(1, srcRect.w), Math.max(1, srcRect.h),
+    0, 0, sw, sh
+  );
+  const prevSmooth = targetCtx.imageSmoothingEnabled;
+  targetCtx.imageSmoothingEnabled = false;
+  targetCtx.drawImage(scratchCanvas, 0, 0, sw, sh, destX, destY, destW, destH);
+  targetCtx.imageSmoothingEnabled = prevSmooth;
+}
+
+function drawRedactedSlice(targetCtx, item, prefs, drawSelection, selectedBox, draftBox) {
+  const { img, w, scaledH, cropTopPx, sliceOffsetInVis, takeH, destY } = item;
+  const fullToSrcX = img.w / w;
+  const fullToSrcY = img.h / scaledH;
+  const visTop = cropTopPx + sliceOffsetInVis;
+  const visBot = visTop + takeH;
+
+  // Draw base image slice
+  targetCtx.save();
+  targetCtx.beginPath();
+  targetCtx.rect(0, destY, w, takeH);
+  targetCtx.clip();
+
+  targetCtx.drawImage(
+    img.canvas,
+    0, visTop * fullToSrcY, img.w, takeH * fullToSrcY,
+    0, destY, w, takeH
+  );
+
+  // Build list of redaction rects in full scaled image coords: { x, y, w, h }
+  const rects = [];
+  if (prefs.avatarPct > 0) {
+    rects.push({
+      x: 0,
+      y: 0,
+      w: w * (prefs.avatarPct / 100),
+      h: scaledH,
+      isManual: false
+    });
+  }
+  if (prefs.headerPct > 0 && (prefs.headerAll || item.imgIdx === 0)) {
+    rects.push({
+      x: 0,
+      y: 0,
+      w: w,
+      h: scaledH * (prefs.headerPct / 100),
+      isManual: false
+    });
+  }
+  img.boxes.forEach((b, boxIdx) => {
+    rects.push({
+      x: b.x * w,
+      y: b.y * scaledH,
+      w: b.w * w,
+      h: b.h * scaledH,
+      isManual: true,
+      boxIdx
+    });
+  });
+
+  for (const r of rects) {
+    const ry0 = Math.max(visTop, r.y);
+    const ry1 = Math.min(visBot, r.y + r.h);
+    if (ry1 <= ry0) continue;
+    const dx = r.x;
+    const dy = destY + (ry0 - visTop);
+    const dw = r.w;
+    const dh = ry1 - ry0;
+    const srcRect = {
+      x: r.x * fullToSrcX,
+      y: ry0 * fullToSrcY,
+      w: r.w * fullToSrcX,
+      h: (ry1 - ry0) * fullToSrcY
+    };
+    applyMaskRect(targetCtx, img.canvas, dx, dy, dw, dh, srcRect, prefs);
+
+    if (drawSelection && r.isManual && selectedBox &&
+        selectedBox.imgIdx === item.imgIdx && selectedBox.boxIdx === r.boxIdx) {
+      targetCtx.strokeStyle = '#9e3d33';
+      targetCtx.lineWidth = Math.max(2, w / 280);
+      targetCtx.setLineDash([]);
+      targetCtx.strokeRect(dx + 1, dy + 1, Math.max(0, dw - 2), Math.max(0, dh - 2));
+    }
+  }
+
+  // Active drag draft preview
+  if (drawSelection && draftBox && draftBox.imgIdx === item.imgIdx) {
+    const dx = draftBox.x * w;
+    const dy = destY + (draftBox.y * scaledH - visTop);
+    const dw = draftBox.w * w;
+    const dh = draftBox.h * scaledH;
+    targetCtx.fillStyle = 'rgba(47, 82, 67, 0.22)';
+    targetCtx.fillRect(dx, dy, dw, dh);
+    targetCtx.strokeStyle = '#2f5243';
+    targetCtx.lineWidth = Math.max(2, w / 300);
+    targetCtx.setLineDash([6, 4]);
+    targetCtx.strokeRect(dx, dy, dw, dh);
+    targetCtx.setLineDash([]);
+  }
+
+  targetCtx.restore();
+}
+
+// --- Preview Rendering ---
+let rafPending = false;
+function schedulePreview() {
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => {
+    rafPending = false;
+    renderPreview();
+  });
+}
+
+function renderPreview() {
+  if (!state.images.length) {
+    canvas.width = 1;
+    canvas.height = 1;
+    state.layout = [];
+    return;
+  }
+
+  // Keep preview canvas compact & crisp (max 680px wide, safe height)
+  const previewW = 640;
+  const rawLayout = state.images.map((img, idx) => {
+    const scale = previewW / img.w;
+    const scaledH = Math.max(1, Math.round(img.h * scale));
+    const cropTopPx = Math.round(scaledH * (img.cropTop / 100));
+    const cropBottomPx = Math.round(scaledH * (img.cropBottom / 100));
+    const visH = Math.max(20, scaledH - cropTopPx - cropBottomPx);
+    return { imgIdx: idx, img, w: previewW, scaledH, cropTopPx, cropBottomPx, takeH: visH, sliceOffsetInVis: 0, destY: 0 };
+  });
+  let totalH = rawLayout.reduce((s, r) => s + r.takeH, 0);
+  // Protect preview canvas on extreme tall strips too
+  const pFactor = totalH > 9000 ? 9000 / totalH : (previewW * totalH > 6000000 ? Math.sqrt(6000000 / (previewW * totalH)) : 1);
+  const w = Math.max(240, Math.round(previewW * pFactor));
+
+  let y = 0;
+  state.layout = rawLayout.map(seg => {
+    const scaledH = Math.max(1, Math.round(seg.img.h * (w / seg.img.w)));
+    const cropTopPx = Math.round(scaledH * (seg.img.cropTop / 100));
+    const cropBottomPx = Math.round(scaledH * (seg.img.cropBottom / 100));
+    const takeH = Math.max(16, scaledH - cropTopPx - cropBottomPx);
+    const entry = {
+      imgIdx: seg.imgIdx,
+      img: seg.img,
+      w,
+      scaledH,
+      cropTopPx,
+      cropBottomPx,
+      sliceOffsetInVis: 0,
+      takeH,
+      destY: y
+    };
+    y += takeH;
+    return entry;
+  });
+
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== y) canvas.height = y;
+  state.previewScale = w;
+
+  ctx.clearRect(0, 0, w, y);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, y);
+
+  for (const item of state.layout) {
+    drawRedactedSlice(ctx, item, state.prefs, true, state.selectedBox, state.draftBox);
+  }
+
+  // Draw optional preview-only seam guide lines (never exported!)
+  if (state.prefs.showGuides && state.layout.length > 1) {
+    ctx.save();
+    for (let i = 1; i < state.layout.length; i++) {
+      const seamY = state.layout[i].destY;
+      ctx.strokeStyle = 'rgba(47, 82, 67, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(0, seamY);
+      ctx.lineTo(w, seamY);
+      ctx.stroke();
+
+      // Subtle badge pill on the right edge
+      ctx.setLineDash([]);
+      const label = i + ' | ' + (i + 1);
+      ctx.font = '600 12px system-ui, sans-serif';
+      const tw = ctx.measureText(label).width + 14;
+      const bx = w - tw - 8;
+      const by = seamY - 10;
+      ctx.fillStyle = 'rgba(47, 82, 67, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, bx + tw / 2, by + 10.5);
+    }
+    ctx.restore();
+  }
+}
+
+// --- Pointer Drawing & Mask Hit Testing ---
+function canvasPoint(ev) {
+  const rect = canvas.getBoundingClientRect();
+  const sx = canvas.width / Math.max(1, rect.width);
+  const sy = canvas.height / Math.max(1, rect.height);
+  return {
+    x: Math.max(0, Math.min(canvas.width, (ev.clientX - rect.left) * sx)),
+    y: Math.max(0, Math.min(canvas.height, (ev.clientY - rect.top) * sy))
+  };
+}
+
+function locateSlice(py) {
+  for (const seg of state.layout) {
+    if (py >= seg.destY && py <= seg.destY + seg.takeH) return seg;
+  }
+  return state.layout[state.layout.length - 1] || null;
+}
+
+function hitTestBox(px, py) {
+  const seg = locateSlice(py);
+  if (!seg) return null;
+  const boxes = seg.img.boxes;
+  for (let i = boxes.length - 1; i >= 0; i--) {
+    const b = boxes[i];
+    const x0 = b.x * seg.w;
+    const x1 = (b.x + b.w) * seg.w;
+    const y0 = seg.destY + (b.y * seg.scaledH - seg.cropTopPx);
+    const y1 = y0 + b.h * seg.scaledH;
+    if (px >= x0 && px <= x1 && py >= y0 && py <= y1) {
+      return { imgIdx: seg.imgIdx, boxIdx: i };
+    }
+  }
+  return null;
+}
+
+let dragStart = null;
+canvas.addEventListener('pointerdown', ev => {
+  if (!state.images.length) return;
+  const pt = canvasPoint(ev);
+  const hit = hitTestBox(pt.x, pt.y);
+
+  if (state.toolMode === 'scroll') {
+    if (hit) {
+      state.selectedBox = hit;
+      updateBoxBar();
+      schedulePreview();
+    } else if (state.selectedBox) {
+      state.selectedBox = null;
+      updateBoxBar();
+      schedulePreview();
+    }
+    return;
+  }
+
+  // Draw mode
+  const seg = locateSlice(pt.y);
+  if (!seg) return;
+  dragStart = {
+    pointerId: ev.pointerId,
+    seg,
+    startX: pt.x,
+    startY: pt.y,
+    hit,
+    moved: false
+  };
+  try { canvas.setPointerCapture(ev.pointerId); } catch {}
+});
+
+canvas.addEventListener('pointermove', ev => {
+  if (!dragStart || ev.pointerId !== dragStart.pointerId) return;
+  const pt = canvasPoint(ev);
+  const dx = Math.abs(pt.x - dragStart.startX);
+  const dy = Math.abs(pt.y - dragStart.startY);
+  if (dx > 5 || dy > 5) dragStart.moved = true;
+  if (!dragStart.moved) return;
+
+  const seg = dragStart.seg;
+  const x0 = Math.max(0, Math.min(dragStart.startX, pt.x));
+  const x1 = Math.min(seg.w, Math.max(dragStart.startX, pt.x));
+  const y0 = Math.max(seg.destY, Math.min(dragStart.startY, pt.y));
+  const y1 = Math.min(seg.destY + seg.takeH, Math.max(dragStart.startY, pt.y));
+
+  state.draftBox = {
+    imgIdx: seg.imgIdx,
+    x: x0 / seg.w,
+    y: (seg.cropTopPx + (y0 - seg.destY)) / seg.scaledH,
+    w: (x1 - x0) / seg.w,
+    h: (y1 - y0) / seg.scaledH
+  };
+  schedulePreview();
+});
+
+function finishDrag(ev) {
+  if (!dragStart || ev.pointerId !== dragStart.pointerId) return;
+  const info = dragStart;
+  dragStart = null;
+  try { canvas.releasePointerCapture(ev.pointerId); } catch {}
+
+  if (!info.moved) {
+    state.draftBox = null;
+    state.selectedBox = info.hit;
+    updateBoxBar();
+    schedulePreview();
+    return;
+  }
+
+  const box = state.draftBox;
+  state.draftBox = null;
+  if (box && box.w >= 0.02 && box.h >= 0.012) {
+    pushUndo();
+    const img = state.images[box.imgIdx];
+    img.boxes.push({
+      x: clamp(box.x, 0, 0.99, 0),
+      y: clamp(box.y, 0, 0.99, 0),
+      w: clamp(box.w, 0.02, 1 - box.x, 0.1),
+      h: clamp(box.h, 0.012, 1 - box.y, 0.05)
+    });
+    state.selectedBox = { imgIdx: box.imgIdx, boxIdx: img.boxes.length - 1 };
+    updateBoxBar();
+    updateBoxSummary();
+  }
+  schedulePreview();
+}
+
+canvas.addEventListener('pointerup', finishDrag);
+canvas.addEventListener('pointercancel', finishDrag);
+
+// --- UI Sync & Rendering ---
+function updateHint() {
+  el('canvasHint').textContent = state.toolMode === 'draw' ? t('hintDraw') : t('hintScroll');
+}
+
+function updateBoxBar() {
+  const bar = el('boxActionBar');
+  if (!state.selectedBox || !state.images[state.selectedBox.imgIdx]?.boxes[state.selectedBox.boxIdx]) {
+    bar.hidden = true;
+    return;
+  }
+  bar.hidden = false;
+  el('boxActionLabel').textContent = t('boxSelected', { i: state.selectedBox.boxIdx + 1 });
+}
+
+function updateBoxSummary() {
+  const total = state.images.reduce((sum, img) => sum + img.boxes.length, 0);
+  el('boxCountVal').textContent = String(total);
+  el('clearBoxesBtn').disabled = total === 0;
+}
+
+function updateExportMeta() {
+  const plan = computeExportPlan();
+  if (!state.images.length) {
+    el('exportDim').textContent = '—';
+    el('exportSafety').textContent = '';
+    el('exportBtn').disabled = true;
+    el('copyImgBtn').disabled = true;
+    return;
+  }
+  el('exportBtn').disabled = false;
+  el('copyImgBtn').disabled = plan.parts > 1;
+
+  const badge = el('exportSafety');
+  badge.classList.remove('is-scaled');
+
+  if (state.prefs.exportMode === 'split' && plan.parts > 1) {
+    el('exportDim').textContent = plan.outW + ' × ' + plan.totalH.toLocaleString() + ' px · ' + plan.totalMP.toFixed(1) + ' MP';
+    badge.textContent = t('splitTag', { n: plan.parts });
+    badge.classList.add('is-scaled');
+  } else if (plan.scaled) {
+    el('exportDim').textContent = plan.outW + ' × ' + plan.totalH.toLocaleString() + ' px · ' + plan.totalMP.toFixed(1) + ' MP';
+    badge.textContent = t('scaledTag');
+    badge.classList.add('is-scaled');
+  } else {
+    el('exportDim').textContent = plan.outW + ' × ' + plan.totalH.toLocaleString() + ' px · ' + plan.totalMP.toFixed(1) + ' MP';
+    badge.textContent = t('safeTag');
+  }
+}
+
+function syncControlsFromState() {
+  const p = state.prefs;
+  el('styleMosaic').classList.toggle('is-active', p.maskStyle === 'mosaic');
+  el('styleMosaic').setAttribute('aria-pressed', String(p.maskStyle === 'mosaic'));
+  el('styleSolid').classList.toggle('is-active', p.maskStyle === 'solid');
+  el('styleSolid').setAttribute('aria-pressed', String(p.maskStyle === 'solid'));
+  el('mosaicRow').hidden = p.maskStyle !== 'mosaic';
+  el('colorRow').hidden = p.maskStyle !== 'solid';
+
+  el('maskSizeRange').value = String(p.mosaicSize);
+  el('maskSizeVal').textContent = p.mosaicSize + ' px';
+
+  for (const id of ['colorSlate', 'colorInk', 'colorPaper', 'colorPine']) {
+    const btn = el(id);
+    btn.classList.toggle('is-active', btn.dataset.color === p.solidColor);
+  }
+
+  el('avatarRange').value = String(p.avatarPct);
+  el('avatarVal').textContent = p.avatarPct.toFixed(p.avatarPct % 1 === 0 ? 0 : 1) + '%';
+
+  el('headerRange').value = String(p.headerPct);
+  el('headerVal').textContent = p.headerPct.toFixed(p.headerPct % 1 === 0 ? 0 : 1) + '%';
+
+  el('headerAllChk').checked = p.headerAll;
+  el('showGuidesChk').checked = p.showGuides;
+
+  for (const [id, w] of [['width720', 720], ['width1080', 1080], ['width1440', 1440]]) {
+    const btn = el(id);
+    btn.classList.toggle('is-active', p.maxWidth === w);
+    btn.setAttribute('aria-pressed', String(p.maxWidth === w));
+  }
+  el('outSingle').classList.toggle('is-active', p.exportMode === 'single');
+  el('outSingle').setAttribute('aria-pressed', String(p.exportMode === 'single'));
+  el('outSplit').classList.toggle('is-active', p.exportMode === 'split');
+  el('outSplit').setAttribute('aria-pressed', String(p.exportMode === 'split'));
+
+  el('modeScroll').classList.toggle('is-active', state.toolMode === 'scroll');
+  el('modeScroll').setAttribute('aria-pressed', String(state.toolMode === 'scroll'));
+  el('modeDraw').classList.toggle('is-active', state.toolMode === 'draw');
+  el('modeDraw').setAttribute('aria-pressed', String(state.toolMode === 'draw'));
+  canvas.classList.toggle('is-drawing', state.toolMode === 'draw');
+  el('addMoreBtn').disabled = state.images.length >= MAX_IMAGES;
+  el('undoBtn').disabled = state.undoStack.length === 0;
+  updateHint();
+  updateBoxSummary();
+  updateBoxBar();
+}
+
+function makeCropControl(labelText, imgIdx, field, onUpdate) {
+  const img = state.images[imgIdx];
+  const row = document.createElement('div');
+  row.className = 'crop-row';
+
+  const head = document.createElement('div');
+  head.className = 'crop-row-head';
+  const lbl = document.createElement('span');
+  lbl.textContent = labelText;
+
+  const nudges = document.createElement('span');
+  nudges.className = 'nudge-group';
+  const valOut = document.createElement('output');
+  valOut.className = 'tabular';
+  valOut.dir = 'ltr';
+  const formatPct = v => v.toFixed(1) + '%';
+  valOut.textContent = formatPct(img[field]);
+
+  const minus = document.createElement('button');
+  minus.type = 'button';
+  minus.className = 'nudge-btn';
+  minus.textContent = '−';
+  minus.setAttribute('aria-label', labelText + ' -0.5%');
+
+  const plus = document.createElement('button');
+  plus.type = 'button';
+  plus.className = 'nudge-btn';
+  plus.textContent = '+';
+  plus.setAttribute('aria-label', labelText + ' +0.5%');
+
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = '45';
+  slider.step = '0.5';
+  slider.value = String(img[field]);
+  slider.setAttribute('aria-label', labelText);
+
+  function applyVal(next) {
+    const other = field === 'cropTop' ? img.cropBottom : img.cropTop;
+    const clamped = Math.round(clamp(next, 0, Math.min(45, 85 - other), img[field]) * 2) / 2;
+    img[field] = clamped;
+    slider.value = String(clamped);
+    valOut.textContent = formatPct(clamped);
+    onUpdate();
+  }
+
+  let pushed = false;
+  slider.addEventListener('pointerdown', () => { pushed = false; });
+  slider.addEventListener('input', () => {
+    if (!pushed) { pushUndo(); pushed = true; }
+    applyVal(slider.value);
+  });
+  minus.onclick = () => { pushUndo(); applyVal(img[field] - 0.5); };
+  plus.onclick = () => { pushUndo(); applyVal(img[field] + 0.5); };
+
+  nudges.append(valOut, minus, plus);
+  head.append(lbl, nudges);
+  row.append(head, slider);
+  return row;
+}
+
+function renderLists() {
+  const list = el('imageList');
+  const seamList = el('seamEditorList');
+  list.replaceChildren();
+  seamList.replaceChildren();
+  if (!state.images.length) return;
+
+  state.images.forEach((img, idx) => {
+    const li = document.createElement('li');
+    li.className = 'img-item';
+
+    const meta = document.createElement('div');
+    meta.className = 'img-item-meta';
+    const thumb = document.createElement('img');
+    thumb.className = 'img-thumb';
+    thumb.alt = '';
+    thumb.setAttribute('src', img.thumbUrl);
+    const textWrap = document.createElement('div');
+    textWrap.style.minWidth = '0';
+    const name = document.createElement('div');
+    name.className = 'img-name';
+    name.textContent = (idx + 1) + '. ' + img.name;
+    const dims = document.createElement('div');
+    dims.className = 'img-dims tabular';
+    dims.dir = 'ltr';
+    dims.textContent = img.w + '×' + img.h;
+    textWrap.append(name, dims);
+    meta.append(thumb, textWrap);
+
+    const actions = document.createElement('div');
+    actions.className = 'img-item-actions';
+
+    const up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'mini-btn';
+    up.textContent = '↑';
+    up.disabled = idx === 0;
+    up.setAttribute('aria-label', t('moveUp') + ' #' + (idx + 1));
+    up.onclick = () => {
+      if (idx === 0) return;
+      pushUndo();
+      [state.images[idx - 1], state.images[idx]] = [state.images[idx], state.images[idx - 1]];
+      state.selectedBox = null;
+      renderAll();
+    };
+
+    const down = document.createElement('button');
+    down.type = 'button';
+    down.className = 'mini-btn';
+    down.textContent = '↓';
+    down.disabled = idx === state.images.length - 1;
+    down.setAttribute('aria-label', t('moveDown') + ' #' + (idx + 1));
+    down.onclick = () => {
+      if (idx >= state.images.length - 1) return;
+      pushUndo();
+      [state.images[idx], state.images[idx + 1]] = [state.images[idx + 1], state.images[idx]];
+      state.selectedBox = null;
+      renderAll();
+    };
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'mini-btn danger';
+    del.textContent = '×';
+    del.setAttribute('aria-label', t('removeImg') + ' #' + (idx + 1));
+    del.onclick = () => {
+      pushUndo();
+      state.images.splice(idx, 1);
+      state.selectedBox = null;
+      renderAll();
+    };
+
+    actions.append(up, down, del);
+    li.append(meta, actions);
+    list.append(li);
+  });
+
+  const refresh = () => { schedulePreview(); updateExportMeta(); };
+
+  // First image top crop
+  const topCard = document.createElement('div');
+  topCard.className = 'seam-card';
+  const topTitle = document.createElement('div');
+  topTitle.className = 'seam-card-title';
+  topTitle.textContent = t('singleTopLabel');
+  topCard.append(topTitle, makeCropControl(t('cropTop'), 0, 'cropTop', refresh));
+  seamList.append(topCard);
+
+  // Pairwise seams
+  for (let i = 0; i < state.images.length - 1; i++) {
+    const card = document.createElement('div');
+    card.className = 'seam-card';
+    const title = document.createElement('div');
+    title.className = 'seam-card-title';
+    title.textContent = t('seamLabel', { a: i + 1, b: i + 2 });
+    card.append(
+      title,
+      makeCropControl('#' + (i + 1) + ' ' + t('cropBottom'), i, 'cropBottom', refresh),
+      makeCropControl('#' + (i + 2) + ' ' + t('cropTop'), i + 1, 'cropTop', refresh)
+    );
+    seamList.append(card);
+  }
+
+  // Last image bottom crop
+  const lastIdx = state.images.length - 1;
+  const botCard = document.createElement('div');
+  botCard.className = 'seam-card';
+  const botTitle = document.createElement('div');
+  botTitle.className = 'seam-card-title';
+  botTitle.textContent = t('singleBottomLabel', { n: lastIdx + 1 });
+  botCard.append(botTitle, makeCropControl(t('cropBottom'), lastIdx, 'cropBottom', refresh));
+  seamList.append(botCard);
+}
+
+function renderAll() {
+  const has = state.images.length > 0;
+  el('emptyState').hidden = has;
+  el('editorLayout').hidden = !has;
+  el('workspace').classList.toggle('is-empty', !has);
+  syncControlsFromState();
+  renderLists();
+  updateExportMeta();
+  schedulePreview();
+}
+
+// --- Image Loading (Safe Downscale + ObjectURL Cleanup) ---
+function createThumbDataUrl(srcCanvas) {
+  const tw = 68;
+  const th = Math.max(1, Math.round((srcCanvas.height / srcCanvas.width) * tw));
+  const c = document.createElement('canvas');
+  c.width = tw;
+  c.height = th;
+  c.getContext('2d').drawImage(srcCanvas, 0, 0, tw, th);
+  const url = c.toDataURL('image/jpeg', 0.65);
+  c.width = 0;
+  c.height = 0;
+  return url;
+}
+
+function decodeImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = img.naturalWidth > IMPORT_MAX_WIDTH ? IMPORT_MAX_WIDTH / img.naturalWidth : 1;
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        const work = document.createElement('canvas');
+        work.width = w;
+        work.height = h;
+        const wctx = work.getContext('2d');
+        wctx.fillStyle = '#ffffff';
+        wctx.fillRect(0, 0, w, h);
+        wctx.drawImage(img, 0, 0, w, h);
+        resolve({
+          id: nextImgId++,
+          name: file.name || ('screenshot-' + nextImgId + '.png'),
+          w,
+          h,
+          canvas: work,
+          thumbUrl: createThumbDataUrl(work),
+          cropTop: 0,
+          cropBottom: 0,
+          boxes: []
+        });
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(Error('Image decode failed'));
+    };
+    img.setAttribute('src', url);
+  });
+}
+
+async function ingestFiles(fileList) {
+  const files = [...fileList].filter(f => f && f.type && f.type.startsWith('image/'));
+  if (!files.length) return;
+  const remaining = MAX_IMAGES - state.images.length;
+  if (remaining <= 0) {
+    showToast(t('toastLimit'));
+    return;
+  }
+  const batch = files.slice(0, remaining);
+  const clipped = files.length > remaining;
+  let failed = 0;
+
+  const added = [];
+  for (const f of batch) {
+    try {
+      added.push(await decodeImageFile(f));
+    } catch {
+      failed++;
+    }
+  }
+  if (added.length) {
+    pushUndo();
+    state.images.push(...added);
+    renderAll();
+  }
+  if (failed > 0) showToast(t('toastLoadFailed'));
+  else if (clipped) showToast(t('toastLimit'));
+}
+
+// --- Built-in Synthetic Sample Generator (100% fictitious, zero external assets) ---
+function drawBubble(cctx, x, y, w, h, fill, lines, textColor) {
+  cctx.fillStyle = fill;
+  cctx.beginPath();
+  cctx.roundRect(x, y, w, h, 22);
+  cctx.fill();
+  cctx.fillStyle = textColor;
+  cctx.font = '500 24px system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif';
+  cctx.textBaseline = 'top';
+  lines.forEach((line, i) => {
+    cctx.fillText(line, x + 22, y + 18 + i * 34);
+  });
+}
+
+function drawAvatar(cctx, cx, cy, r, bg, initials) {
+  cctx.fillStyle = bg;
+  cctx.beginPath();
+  cctx.arc(cx, cy, r, 0, Math.PI * 2);
+  cctx.fill();
+  cctx.fillStyle = '#ffffff';
+  cctx.font = '700 24px system-ui, sans-serif';
+  cctx.textAlign = 'center';
+  cctx.textBaseline = 'middle';
+  cctx.fillText(initials, cx, cy + 1);
+  cctx.textAlign = 'start';
+}
+
+function buildSampleImage(partIndex, isZh) {
+  const w = 720;
+  const h = 980;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+
+  // Soft chat wallpaper
+  g.fillStyle = '#eef1ed';
+  g.fillRect(0, 0, w, h);
+
+  // Top header bar (simulates status bar + contact name)
+  g.fillStyle = '#dde4df';
+  g.fillRect(0, 0, w, 108);
+  g.fillStyle = '#252b27';
+  g.font = '600 20px system-ui, sans-serif';
+  g.fillText('09:41', 28, 30);
+  g.font = '700 28px system-ui, sans-serif';
+  g.fillText(isZh ? '←  陳小名 (範例群組)' : '←  Alex Chen (Sample)', 28, 76);
+
+  const setsZh = [
+    [
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['明天下午兩點見面嗎？', '記得帶上樣本資料。'] },
+      { me: true, lines: ['沒問題，我整理完就出發。'] },
+      { me: false, av: '#6c7c8a', ini: 'B', lines: ['地點在捷運站 3 號出口，', '找不到可以傳訊 @demo_user_01。'] },
+      { me: true, lines: ['收到！到門口再叫你。'] }
+    ],
+    [
+      { me: false, av: '#6c7c8a', ini: 'B', lines: ['地點在捷運站 3 號出口，', '找不到可以傳訊 @demo_user_01。'] },
+      { me: true, lines: ['收到！到門口再叫你。'] },
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['順便確認一下預算範圍，', '這個案子走簡單耐用路線。'] },
+      { me: true, lines: ['好，我們現場直接對細節。'] }
+    ],
+    [
+      { me: true, lines: ['好，我們現場直接對細節。'] },
+      { me: false, av: '#857767', ini: 'C', lines: ['聯絡人王範例已同意時間，', '文件我先放進共用資料夾囉。'] },
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['太好了，謝謝大家幫忙！'] },
+      { me: true, lines: ['明天見。'] }
+    ]
+  ];
+  const setsEn = [
+    [
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['Are we still meeting at 2 PM?', 'Bring the mockups please.'] },
+      { me: true, lines: ['Yes, packing everything now.'] },
+      { me: false, av: '#6c7c8a', ini: 'B', lines: ['Meet by Exit 3 at the station.', 'Ping @demo_user_01 if needed.'] },
+      { me: true, lines: ['Got it! See you soon.'] }
+    ],
+    [
+      { me: false, av: '#6c7c8a', ini: 'B', lines: ['Meet by Exit 3 at the station.', 'Ping @demo_user_01 if needed.'] },
+      { me: true, lines: ['Got it! See you soon.'] },
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['Quick check on the layout:', 'keep it calm and uncluttered.'] },
+      { me: true, lines: ['Agreed, let us review in person.'] }
+    ],
+    [
+      { me: true, lines: ['Agreed, let us review in person.'] },
+      { me: false, av: '#857767', ini: 'C', lines: ['Jordan Sample confirmed the slot.', 'Draft notes are in the folder.'] },
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['Awesome, thanks everyone!'] },
+      { me: true, lines: ['See you tomorrow.'] }
+    ]
+  ];
+
+  const rows = (isZh ? setsZh : setsEn)[partIndex];
+  let y = 148;
+  for (const row of rows) {
+    const bh = row.lines.length * 34 + 34;
+    const bw = 468;
+    if (row.me) {
+      drawBubble(g, w - bw - 28, y, bw, bh, '#2f5243', row.lines, '#ffffff');
+    } else {
+      drawAvatar(g, 60, y + 34, 34, row.av, row.ini);
+      drawBubble(g, 114, y, bw, bh, '#ffffff', row.lines, '#252b27');
+    }
+    y += bh + 52;
+  }
+
+  // Bottom chat input bar (to show seam trimming)
+  g.fillStyle = '#e5e7e3';
+  g.fillRect(0, h - 94, w, 94);
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.roundRect(24, h - 72, w - 120, 48, 24);
+  g.fill();
+  g.fillStyle = '#7b847e';
+  g.font = '500 22px system-ui, sans-serif';
+  g.fillText(isZh ? '輸入訊息…' : 'Message…', 48, h - 41);
+
+  return {
+    id: nextImgId++,
+    name: 'sample-' + (partIndex + 1) + '.png',
+    w,
+    h,
+    canvas: c,
+    thumbUrl: createThumbDataUrl(c),
+    cropTop: partIndex > 0 ? 11.5 : 0,
+    cropBottom: partIndex < 2 ? 10.5 : 0,
+    boxes: []
+  };
+}
+
+function loadSampleChat() {
+  const isZh = currentLang().startsWith('zh');
+  pushUndo();
+  state.images = [
+    buildSampleImage(0, isZh),
+    buildSampleImage(1, isZh),
+    buildSampleImage(2, isZh)
+  ];
+  state.prefs.avatarPct = 15.5;
+  state.prefs.headerPct = 11;
+  state.prefs.headerAll = true;
+  state.prefs.maskStyle = 'mosaic';
+  state.selectedBox = null;
+  savePrefs();
+  renderAll();
+  showToast(t('toastSampleLoaded'));
+}
+
+// --- Export Engine (100% local PNG, auto-release temporary canvas memory) ---
+function renderSliceToBlob(slice, outW) {
+  return new Promise((resolve, reject) => {
+    const out = document.createElement('canvas');
+    out.width = outW;
+    out.height = Math.max(1, slice.h);
+    const octx = out.getContext('2d');
+    if (!octx) {
+      out.width = 0;
+      out.height = 0;
+      reject(Error('Canvas unavailable'));
+      return;
+    }
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, out.width, out.height);
+    for (const item of slice.items) {
+      drawRedactedSlice(octx, item, state.prefs, false, null, null);
+    }
+    out.toBlob(blob => {
+      out.width = 0;
+      out.height = 0;
+      if (blob) resolve(blob);
+      else reject(Error('PNG export returned empty blob'));
+    }, 'image/png');
+  });
+}
+
+function timestampSlug() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.download = filename;
+  a.rel = 'noopener';
+  a.setAttribute('href', url);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+async function exportPng() {
+  if (!state.images.length) return;
+  const plan = computeExportPlan();
+  const btn = el('exportBtn');
+  btn.disabled = true;
+  try {
+    const stamp = timestampSlug();
+    for (let i = 0; i < plan.slices.length; i++) {
+      const blob = await renderSliceToBlob(plan.slices[i], plan.outW);
+      const name = plan.slices.length === 1
+        ? 'chat-blur-' + stamp + '.png'
+        : 'chat-blur-' + stamp + '-part' + (i + 1) + '.png';
+      triggerBlobDownload(blob, name);
+    }
+    showToast(plan.slices.length === 1 ? t('toastExported') : t('toastExportParts', { n: plan.slices.length }));
+  } catch {
+    showToast(t('unexpectedError'));
+  } finally {
+    btn.disabled = state.images.length === 0;
+  }
+}
+
+async function copyImage() {
+  if (!state.images.length) return;
+  const plan = computeExportPlan();
+  if (plan.parts > 1 || typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+    showToast(t('toastCopyUnsupported'));
+    return;
+  }
+  try {
+    const blob = await renderSliceToBlob(plan.slices[0], plan.outW);
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    showToast(t('toastCopied'));
+  } catch {
+    showToast(t('toastCopyUnsupported'));
+  }
+}
+
+// --- Share Tool (R053: inside Help dialog) ---
+async function shareTool() {
+  const shareData = { title: t('appTitle'), url: PUBLIC_URL };
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(PUBLIC_URL);
+    showToast(t('toastShared'));
+  } catch {
+    showToast(PUBLIC_URL);
+  }
+}
+
+// --- Event Wiring ---
+el('help').onclick = () => dialog.showModal();
+el('shareBtn').onclick = shareTool;
+el('pickBtn').onclick = () => fileInput.click();
+el('addMoreBtn').onclick = () => fileInput.click();
+el('sampleBtn').onclick = loadSampleChat;
+el('undoBtn').onclick = undo;
+el('exportBtn').onclick = exportPng;
+el('copyImgBtn').onclick = copyImage;
+
+fileInput.onchange = async () => {
+  if (fileInput.files?.length) await ingestFiles(fileInput.files);
+  fileInput.value = '';
+};
+
+// Drag-and-drop import on empty state
+const dropZone = el('dropZone');
+dropZone.addEventListener('dragover', ev => {
+  ev.preventDefault();
+  dropZone.classList.add('is-dragover');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('is-dragover'));
+dropZone.addEventListener('drop', async ev => {
+  ev.preventDefault();
+  dropZone.classList.remove('is-dragover');
+  if (ev.dataTransfer?.files?.length) await ingestFiles(ev.dataTransfer.files);
+});
+
+// Interaction mode toggle
+el('modeScroll').onclick = () => {
+  state.toolMode = 'scroll';
+  syncControlsFromState();
+};
+el('modeDraw').onclick = () => {
+  state.toolMode = 'draw';
+  syncControlsFromState();
+};
+
+// Delete selected box
+el('deleteBoxBtn').onclick = () => {
+  const sel = state.selectedBox;
+  if (!sel || !state.images[sel.imgIdx]?.boxes[sel.boxIdx]) return;
+  pushUndo();
+  state.images[sel.imgIdx].boxes.splice(sel.boxIdx, 1);
+  state.selectedBox = null;
+  updateBoxBar();
+  updateBoxSummary();
+  schedulePreview();
+};
+
+el('clearBoxesBtn').onclick = () => {
+  if (!state.images.some(img => img.boxes.length > 0)) return;
+  pushUndo();
+  for (const img of state.images) img.boxes = [];
+  state.selectedBox = null;
+  updateBoxBar();
+  updateBoxSummary();
+  schedulePreview();
+};
+
+// Mask style & options
+el('styleMosaic').onclick = () => {
+  state.prefs.maskStyle = 'mosaic';
+  savePrefs();
+  syncControlsFromState();
+  schedulePreview();
+};
+el('styleSolid').onclick = () => {
+  state.prefs.maskStyle = 'solid';
+  savePrefs();
+  syncControlsFromState();
+  schedulePreview();
+};
+
+el('maskSizeRange').oninput = () => {
+  state.prefs.mosaicSize = Math.round(clamp(el('maskSizeRange').value, 6, 32, 14));
+  el('maskSizeVal').textContent = state.prefs.mosaicSize + ' px';
+  savePrefs();
+  schedulePreview();
+};
+
+for (const id of ['colorSlate', 'colorInk', 'colorPaper', 'colorPine']) {
+  const btn = el(id);
+  btn.onclick = () => {
+    state.prefs.solidColor = btn.dataset.color;
+    savePrefs();
+    syncControlsFromState();
+    schedulePreview();
+  };
+}
+
+el('avatarRange').oninput = () => {
+  const v = Math.round(clamp(el('avatarRange').value, 0, 28, 0) * 2) / 2;
+  state.prefs.avatarPct = v;
+  el('avatarVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
+  savePrefs();
+  schedulePreview();
+};
+
+el('headerRange').oninput = () => {
+  const v = Math.round(clamp(el('headerRange').value, 0, 22, 0) * 2) / 2;
+  state.prefs.headerPct = v;
+  el('headerVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
+  savePrefs();
+  schedulePreview();
+};
+
+el('headerAllChk').onchange = () => {
+  state.prefs.headerAll = el('headerAllChk').checked;
+  savePrefs();
+  schedulePreview();
+};
+
+el('showGuidesChk').onchange = () => {
+  state.prefs.showGuides = el('showGuidesChk').checked;
+  savePrefs();
+  schedulePreview();
+};
+
+el('resetCropsBtn').onclick = () => {
+  if (!state.images.some(img => img.cropTop > 0 || img.cropBottom > 0)) return;
+  pushUndo();
+  for (const img of state.images) { img.cropTop = 0; img.cropBottom = 0; }
+  renderAll();
+};
+
+// Export options
+for (const [id, w] of [['width720', 720], ['width1080', 1080], ['width1440', 1440]]) {
+  el(id).onclick = () => {
+    state.prefs.maxWidth = w;
+    savePrefs();
+    syncControlsFromState();
+    updateExportMeta();
+  };
+}
+el('outSingle').onclick = () => {
+  state.prefs.exportMode = 'single';
+  savePrefs();
+  syncControlsFromState();
+  updateExportMeta();
+};
+el('outSplit').onclick = () => {
+  state.prefs.exportMode = 'split';
+  savePrefs();
+  syncControlsFromState();
+  updateExportMeta();
+};
+
+// Clear all workspace (keeps Undo available for accidental clicks)
+el('resetAllBtn').onclick = () => {
+  if (!state.images.length) return;
+  if (!confirm(t('confirmClear'))) return;
+  pushUndo();
+  state.images = [];
+  state.selectedBox = null;
+  state.draftBox = null;
+  renderAll();
+  showToast(t('toastReset'));
+};
+
+// Mobile panel tabs
+const tabMap = [
+  ['tabMask', 'panelMask'],
+  ['tabSeam', 'panelSeam'],
+  ['tabExport', 'panelExport']
+];
+for (const [tabId, panelId] of tabMap) {
+  el(tabId).onclick = () => {
+    for (const [tid, pid] of tabMap) {
+      const active = tid === tabId;
+      el(tid).classList.toggle('is-active', active);
+      el(tid).setAttribute('aria-selected', String(active));
+      el(pid).classList.toggle('is-active', active);
+    }
+  };
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', ev => {
+  const tag = (document.activeElement?.tagName || '').toLowerCase();
+  const inField = tag === 'input' || tag === 'select' || tag === 'textarea';
+  if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'z' && !inField) {
+    if (state.undoStack.length) {
+      ev.preventDefault();
+      undo();
+    }
+    return;
+  }
+  if (ev.key === 'Escape' && !dialog.open && state.selectedBox) {
+    state.selectedBox = null;
+    updateBoxBar();
+    schedulePreview();
+    return;
+  }
+  if (ev.key === '?' && !inField && !dialog.open) {
+    dialog.showModal();
+  }
+});
+
+// Global error escape hatch
+function showErrorBar() {
+  el('errorBar').hidden = false;
+}
+window.addEventListener('error', showErrorBar);
+window.addEventListener('unhandledrejection', showErrorBar);
+el('recoverBtn').onclick = () => {
+  try {
+    localStorage.removeItem(PREF_KEY);
+    localStorage.removeItem(LANG_KEY);
+  } catch {}
+  state.prefs = { ...DEFAULT_PREFS };
+  state.images = [];
+  state.undoStack = [];
+  state.selectedBox = null;
+  state.draftBox = null;
+  choice = null;
+  el('errorBar').hidden = true;
+  translate();
+  renderAll();
+};
+
+// Initial render
+translate();
+renderAll();

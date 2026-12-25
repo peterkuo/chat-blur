@@ -1,0 +1,4616 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Batch-blur avatars and names on LINE, Threads, or Instagram chat screenshots, draw extra redaction boxes, align overlap seams, and export a seamless long PNG locally in your browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Chat Blur Stitch">
+  <meta property="og:description" content="Redact chat screenshot avatars, names, and handles, then stitch up to 6 screenshots into one clean PNG — 100% local, zero uploads.">
+  <title>Chat Blur Stitch</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --surface-alt: #ece9e0;
+  --ink: #252b27;
+  --ink-soft: #59615c;
+  --accent: #2f5243;
+  --accent-ink: #ffffff;
+  --danger: #9e3d33;
+  --line: #dbd8ce;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(16px, 2.8svh, 36px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 16px; }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-x: clip;
+}
+
+.app-shell {
+  width: min(100%, 76rem);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Header */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.app-title {
+  font-size: clamp(1.08rem, 2.5vw, 1.32rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.ver-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+  user-select: text;
+  -webkit-user-select: text;
+  white-space: nowrap;
+}
+
+.ver-group small {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.byline {
+  opacity: 0.78;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+button, select, #offline {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: var(--radius);
+  min-height: var(--tap-min);
+  min-width: var(--tap-min);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+select {
+  background: var(--surface-alt);
+  padding: 0 10px;
+  font-size: 0.94rem;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: 11rem;
+  white-space: nowrap;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-alt);
+  font-weight: 600;
+  padding: 0 12px;
+}
+
+button:active:not(:disabled), #offline:active { filter: brightness(0.92); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font-weight: 600;
+  font-size: 0.96rem;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn svg, .seg-btn svg, .icon-text-btn svg { flex-shrink: 0; }
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-secondary {
+  background: var(--surface-alt);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.btn-danger-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--danger);
+}
+
+.btn-sm {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.88rem;
+}
+
+.btn-block { width: 100%; }
+
+.chip-btn {
+  min-height: 36px;
+  min-width: auto;
+  padding: 4px 12px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.chip-danger {
+  color: var(--danger);
+  border-color: #d6b6b2;
+}
+
+/* Empty state */
+.empty-state {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: clamp(12px, 4vh, 44px) 0;
+}
+
+.drop-zone {
+  width: min(100%, 42rem);
+  background: var(--surface);
+  border: 2px dashed var(--line);
+  border-radius: 20px;
+  padding: clamp(28px, 6vw, 56px) clamp(20px, 5vw, 44px);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.drop-zone.is-dragover {
+  border-color: var(--accent);
+  background: #eff3ef;
+}
+
+.hero-icon { color: var(--accent); opacity: 0.92; }
+
+.drop-zone h1 {
+  margin: 0;
+  font-size: clamp(1.3rem, 4vw, 1.75rem);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.empty-desc {
+  margin: 0;
+  max-width: 34rem;
+  color: var(--ink-soft);
+  font-size: 0.96rem;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.privacy-line {
+  margin: 6px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+/* Active editor layout */
+.editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(295px, 340px);
+  gap: 16px;
+  align-items: start;
+}
+
+.editor-layout[hidden], .empty-state[hidden], [hidden] { display: none !important; }
+
+/* Preview pane */
+.preview-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.canvas-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 6px;
+}
+
+.mode-switch {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--surface-alt);
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.seg-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  background: var(--surface-alt);
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.seg-btn.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.toolbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon-text-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.canvas-stage {
+  position: relative;
+  background:
+    repeating-conic-gradient(#eae7de 0% 25%, #f5f3ec 0% 50%) 0 0 / 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 300px;
+  max-height: 76dvh;
+  overflow: auto;
+}
+
+#editorCanvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 4px 18px rgba(37, 43, 39, 0.12);
+  background: #ffffff;
+  cursor: default;
+}
+
+#editorCanvas.is-drawing {
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.box-action-bar {
+  position: sticky;
+  bottom: 8px;
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 6px 4px 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  font-size: 0.86rem;
+}
+
+.canvas-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  padding: 0 4px;
+}
+
+/* Control pane */
+.control-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mobile-tabs {
+  display: none;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: var(--surface-alt);
+  padding: 4px;
+  border-radius: var(--radius);
+}
+
+.tab-btn {
+  min-height: 44px;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.tab-btn.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.ctrl-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.panel-note {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.label-row output {
+  font-size: 0.88rem;
+  color: var(--accent);
+  font-weight: 600;
+  min-width: 3.6rem;
+  text-align: end;
+}
+
+input[type="range"] {
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.swatch-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.swatch-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  padding: 0;
+}
+
+.swatch-btn[data-color="#5e6460"] { background: #5e6460; }
+.swatch-btn[data-color="#252b27"] { background: #252b27; }
+.swatch-btn[data-color="#e9e7e0"] { background: #e9e7e0; }
+.swatch-btn[data-color="#2f5243"] { background: #2f5243; }
+
+.swatch-btn.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent);
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.toggle-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.box-summary {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Image list & seam editors */
+.image-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.img-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+
+.img-item-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.img-thumb {
+  width: 34px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.img-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.img-dims {
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+}
+
+.img-item-actions {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mini-btn {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+}
+
+.mini-btn.danger { color: var(--danger); }
+
+.seam-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.seam-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seam-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.seam-card-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.crop-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.crop-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+.nudge-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nudge-btn {
+  min-width: 34px;
+  min-height: 32px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Export section */
+.export-meta {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.88rem;
+}
+
+.safety-badge {
+  font-size: 0.8rem;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.safety-badge.is-scaled {
+  color: #8a5610;
+}
+
+.export-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.danger-zone {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Toast & error bar */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--surface);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  z-index: 50;
+}
+
+.error-bar {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  background: #fdf2f0;
+  color: var(--danger);
+  border: 1px solid #d6b6b2;
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  z-index: 60;
+}
+
+/* Help dialog */
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.2);
+}
+
+dialog::backdrop { background: rgba(37, 43, 39, 0.34); }
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.dialog-head h2 { margin: 0; font-size: 1.15rem; }
+
+.share-box { margin-bottom: 14px; }
+
+.help-body p {
+  margin: 0 0 10px;
+  font-size: 0.93rem;
+  line-height: 1.55;
+}
+
+h3 { margin: 14px 0 4px; font-size: 0.98rem; }
+p { margin-top: 4px; }
+
+#offline {
+  display: block;
+  margin-top: 1rem;
+  padding: 10px 14px;
+  background: var(--surface-alt);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.94rem; }
+
+.more-apps-row { margin-top: 14px; }
+.more-apps-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.more-apps-link:hover { text-decoration: underline; }
+.more-apps-offline { font-size: 0.88rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.2rem;
+  padding-top: 1rem;
+  font-size: 0.9rem;
+}
+footer a, summary { color: var(--accent); cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.94rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ink-soft); }
+#pastVersions a, #allVersions { display: flex; align-items: center; justify-content: center; font: inherit; color: inherit; background: var(--surface-alt); text-decoration: none; padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation; }
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#pastVersions a:active { opacity: 0.72; }
+
+/* Mobile single-column tabbed workspace */
+@media (max-width: 919px) {
+  .editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .canvas-stage {
+    max-height: 52dvh;
+    padding: 10px;
+  }
+  .mobile-tabs {
+    display: grid;
+  }
+  .ctrl-panel {
+    display: none;
+  }
+  .ctrl-panel.is-active {
+    display: flex;
+  }
+  .header-actions {
+    margin-inline-start: auto;
+  }
+  .canvas-toolbar {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 420px) {
+  body {
+    padding-inline: max(10px, env(safe-area-inset-left));
+  }
+  .seg-btn, .icon-text-btn {
+    padding-inline: 8px;
+    font-size: 0.84rem;
+  }
+  .empty-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+  .empty-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand-row">
+        <strong id="appTitle" class="app-title">Chat Blur Stitch</strong>
+        <span class="ver-group" dir="ltr">
+          <small id="version"></small>
+          <span class="byline">by TaiOne</span>
+        </span>
+      </div>
+      <div class="header-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <main id="workspace" class="workspace is-empty">
+      <!-- Empty state: 1-second usable import zone -->
+      <section id="emptyState" class="empty-state" aria-label="Import screenshots">
+        <div id="dropZone" class="drop-zone">
+          <svg class="hero-icon" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="7" width="36" height="15" rx="4"/>
+            <rect x="10" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.22" stroke="none"/>
+            <line x1="21" y1="12.5" x2="35" y2="12.5"/>
+            <line x1="21" y1="16.5" x2="30" y2="16.5"/>
+            <line x1="5" y1="26" x2="43" y2="26" stroke-dasharray="3 3"/>
+            <rect x="6" y="30" width="36" height="11" rx="4"/>
+            <rect x="10" y="32" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.22" stroke="none"/>
+            <line x1="21" y1="35.5" x2="33" y2="35.5"/>
+          </svg>
+          <h1 data-text="emptyTitle">Redact &amp; stitch chat screenshots</h1>
+          <p class="empty-desc" data-text="emptyDesc">Import 1–6 screenshots from LINE, Threads, or Instagram. Batch-blur avatars and headers, draw extra masks, adjust overlap seams, and export a PNG locally.</p>
+          <div class="empty-actions">
+            <button id="pickBtn" type="button" class="btn btn-primary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span data-text="importImages">Choose screenshots</span>
+            </button>
+            <button id="sampleBtn" type="button" class="btn btn-secondary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="3 2"/><circle cx="8" cy="7.5" r="1.5" fill="currentColor" stroke="none"/><circle cx="8" cy="16.5" r="1.5" fill="currentColor" stroke="none"/></svg>
+              <span data-text="loadSample">Try sample chat</span>
+            </button>
+          </div>
+          <p class="privacy-line">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-text="localOnly">100% local in your browser · Zero uploads · Safe PNG downscaling</span>
+          </p>
+        </div>
+      </section>
+
+      <!-- Active editor -->
+      <div id="editorLayout" class="editor-layout" hidden>
+        <!-- Preview column -->
+        <section class="preview-pane" aria-label="Preview canvas">
+          <div class="canvas-toolbar">
+            <div class="mode-switch" role="group" aria-label="Canvas interaction mode">
+              <button id="modeScroll" type="button" class="seg-btn is-active" aria-pressed="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><polyline points="7 10 12 5 17 10"/><polyline points="7 14 12 19 17 14"/></svg>
+                <span data-text="modeScroll">Scroll</span>
+              </button>
+              <button id="modeDraw" type="button" class="seg-btn" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="4 3"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>
+                <span data-text="modeDraw">Draw mask</span>
+              </button>
+            </div>
+            <div class="toolbar-right">
+              <button id="undoBtn" type="button" class="icon-text-btn" disabled>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-6.7L3 9"/></svg>
+                <span data-text="undo">Undo</span>
+              </button>
+              <button id="addMoreBtn" type="button" class="icon-text-btn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span data-text="addMore">Add</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="canvasStage" class="canvas-stage">
+            <canvas id="editorCanvas" aria-label="Chat screenshot redaction and stitch preview"></canvas>
+            <div id="boxActionBar" class="box-action-bar" hidden>
+              <span id="boxActionLabel" class="tabular"></span>
+              <button id="deleteBoxBtn" type="button" class="chip-btn chip-danger" data-text="deleteBox">Remove mask</button>
+            </div>
+          </div>
+
+          <p id="canvasHint" class="canvas-hint" data-text="hintScroll">Scroll to inspect the stitched strip, or switch to Draw mask to drag over names and handles.</p>
+        </section>
+
+        <!-- Control column (desktop side panel / mobile tabbed panel) -->
+        <aside class="control-pane" aria-label="Editing controls">
+          <div class="mobile-tabs" role="tablist" aria-label="Tool sections">
+            <button id="tabMask" type="button" role="tab" aria-selected="true" aria-controls="panelMask" class="tab-btn is-active" data-text="tabMask">Redact</button>
+            <button id="tabSeam" type="button" role="tab" aria-selected="false" aria-controls="panelSeam" class="tab-btn" data-text="tabSeam">Seams</button>
+            <button id="tabExport" type="button" role="tab" aria-selected="false" aria-controls="panelExport" class="tab-btn" data-text="tabExport">Export</button>
+          </div>
+
+          <!-- Panel 1: Batch redaction -->
+          <section id="panelMask" class="ctrl-panel is-active" role="tabpanel" aria-labelledby="tabMask">
+            <h2 class="panel-title" data-text="batchTitle">Batch Redaction</h2>
+
+            <div class="control-group">
+              <div class="label-row">
+                <span data-text="maskStyle">Mask style</span>
+              </div>
+              <div class="seg-row" role="group" aria-label="Mask style">
+                <button id="styleMosaic" type="button" class="seg-btn is-active" aria-pressed="true" data-text="styleMosaic">Mosaic</button>
+                <button id="styleSolid" type="button" class="seg-btn" aria-pressed="false" data-text="styleSolid">Solid</button>
+              </div>
+            </div>
+
+            <div id="mosaicRow" class="control-group">
+              <div class="label-row">
+                <label for="maskSizeRange" data-text="mosaicSize">Block size</label>
+                <output id="maskSizeVal" class="tabular" dir="ltr">14 px</output>
+              </div>
+              <input id="maskSizeRange" type="range" min="6" max="32" step="1" value="14">
+            </div>
+
+            <div id="colorRow" class="control-group" hidden>
+              <div class="label-row">
+                <span data-text="solidColor">Mask color</span>
+              </div>
+              <div class="swatch-row">
+                <button id="colorSlate" type="button" class="swatch-btn is-active" data-color="#5e6460" aria-label="Slate gray"></button>
+                <button id="colorInk" type="button" class="swatch-btn" data-color="#252b27" aria-label="Charcoal"></button>
+                <button id="colorPaper" type="button" class="swatch-btn" data-color="#e9e7e0" aria-label="Warm white"></button>
+                <button id="colorPine" type="button" class="swatch-btn" data-color="#2f5243" aria-label="Deep pine"></button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="label-row">
+                <label for="avatarRange" data-text="avatarWidth">Left avatar column</label>
+                <output id="avatarVal" class="tabular" dir="ltr">0%</output>
+              </div>
+              <input id="avatarRange" type="range" min="0" max="28" step="0.5" value="0">
+            </div>
+
+            <div class="control-group">
+              <div class="label-row">
+                <label for="headerRange" data-text="headerHeight">Top name bar</label>
+                <output id="headerVal" class="tabular" dir="ltr">0%</output>
+              </div>
+              <input id="headerRange" type="range" min="0" max="22" step="0.5" value="0">
+            </div>
+
+            <label class="toggle-row" for="headerAllChk">
+              <input id="headerAllChk" type="checkbox" checked>
+              <span data-text="headerAll">Apply top bar mask to all screenshots</span>
+            </label>
+
+            <div class="control-group box-summary">
+              <div class="label-row">
+                <span data-text="manualMasks">Extra manual masks</span>
+                <output id="boxCountVal" class="tabular" dir="ltr">0</output>
+              </div>
+              <div class="inline-actions">
+                <button id="clearBoxesBtn" type="button" class="btn btn-ghost btn-sm" disabled data-text="clearBoxes">Clear manual masks</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Panel 2: Order & Seam Cropping -->
+          <section id="panelSeam" class="ctrl-panel" role="tabpanel" aria-labelledby="tabSeam">
+            <h2 class="panel-title" data-text="seamTitle">Order &amp; Overlap Seams</h2>
+
+            <ul id="imageList" class="image-list" aria-label="Screenshot list"></ul>
+
+            <div id="seamControls" class="seam-controls">
+              <p class="panel-note" data-text="seamNote">Trim overlapping bars and duplicate messages. Dotted guides never appear in the exported PNG.</p>
+              <label class="toggle-row" for="showGuidesChk">
+                <input id="showGuidesChk" type="checkbox" checked>
+                <span data-text="showGuides">Show seam guides in preview</span>
+              </label>
+              <div id="seamEditorList" class="seam-editor-list"></div>
+              <div class="inline-actions">
+                <button id="resetCropsBtn" type="button" class="btn btn-ghost btn-sm" data-text="resetCrops">Reset all trims</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Panel 3: Safe Export & Reset -->
+          <section id="panelExport" class="ctrl-panel" role="tabpanel" aria-labelledby="tabExport">
+            <h2 class="panel-title" data-text="exportTitle">Export PNG</h2>
+
+            <div class="control-group">
+              <div class="label-row">
+                <span data-text="maxWidthLabel">Max width</span>
+              </div>
+              <div class="seg-row" role="group" aria-label="Maximum output width">
+                <button id="width720" type="button" class="seg-btn" aria-pressed="false" dir="ltr">720px</button>
+                <button id="width1080" type="button" class="seg-btn is-active" aria-pressed="true" dir="ltr">1080px</button>
+                <button id="width1440" type="button" class="seg-btn" aria-pressed="false" dir="ltr">1440px</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="label-row">
+                <span data-text="outputMode">Long image mode</span>
+              </div>
+              <div class="seg-row" role="group" aria-label="Long image export mode">
+                <button id="outSingle" type="button" class="seg-btn is-active" aria-pressed="true" data-text="outSingle">Single PNG</button>
+                <button id="outSplit" type="button" class="seg-btn" aria-pressed="false" data-text="outSplit">Auto-split</button>
+              </div>
+            </div>
+
+            <div id="exportMeta" class="export-meta" role="status" aria-live="polite">
+              <span id="exportDim" class="tabular" dir="ltr">—</span>
+              <span id="exportSafety" class="safety-badge"></span>
+            </div>
+
+            <div class="export-actions">
+              <button id="exportBtn" type="button" class="btn btn-primary btn-block">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span data-text="exportPng">Download PNG</span>
+              </button>
+              <button id="copyImgBtn" type="button" class="btn btn-secondary btn-block">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span data-text="copyPng">Copy image</span>
+              </button>
+            </div>
+
+            <div class="danger-zone">
+              <button id="resetAllBtn" type="button" class="btn btn-danger-ghost btn-sm" data-text="clear">Clear all</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <input id="fileInput" type="file" accept="image/*" multiple hidden>
+    </main>
+  </div>
+
+  <!-- Non-shifting floating toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Global error escape hatch -->
+  <div id="errorBar" class="error-bar" role="alert" hidden>
+    <span data-text="unexpectedError">Something went wrong.</span>
+    <button id="recoverBtn" type="button" class="chip-btn" data-text="resetReload">Reset &amp; reload</button>
+  </div>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <!-- R053: Share button at top of Help for personal privacy utility -->
+    <div class="share-box">
+      <button id="shareBtn" type="button" class="btn btn-secondary btn-block">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
+        <span data-text="shareTool">Share this tool</span>
+      </button>
+    </div>
+
+    <div class="help-body">
+      <p data-text="helpIntro"></p>
+      <p data-text="helpBatch"></p>
+      <p data-text="helpManual"></p>
+      <p data-text="helpSeams"></p>
+      <p data-text="helpSafety"></p>
+      <p data-text="helpPrivacy"></p>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+    <p class="more-apps-offline"><span data-text="moreApps"></span> — https://peterkuo.github.io/webApps/</p>
+    <footer>
+      <p data-text="author"></p>
+      <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+    </footer>
+  </dialog>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "Chat Blur Stitch",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "clear": "Clear all",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "emptyTitle": "Redact & stitch chat screenshots",
+    "emptyDesc": "Import 1–6 screenshots from LINE, Threads, or Instagram. Batch-blur avatars and headers, draw extra masks, adjust overlap seams, and export a PNG locally.",
+    "importImages": "Choose screenshots",
+    "loadSample": "Try sample chat",
+    "localOnly": "100% local in your browser · Zero uploads · Safe PNG downscaling",
+    "modeScroll": "Scroll",
+    "modeDraw": "Draw mask",
+    "undo": "Undo",
+    "addMore": "Add",
+    "deleteBox": "Remove mask",
+    "hintScroll": "Scroll to inspect the stitched strip, or switch to Draw mask to drag over names and handles.",
+    "hintDraw": "Drag on any screenshot to add a mask. Tap an existing mask to remove it.",
+    "tabMask": "Redact",
+    "tabSeam": "Seams",
+    "tabExport": "Export",
+    "batchTitle": "Batch Redaction",
+    "maskStyle": "Mask style",
+    "styleMosaic": "Mosaic",
+    "styleSolid": "Solid",
+    "mosaicSize": "Block size",
+    "solidColor": "Mask color",
+    "avatarWidth": "Left avatar column",
+    "headerHeight": "Top name bar",
+    "headerAll": "Apply top bar mask to all screenshots",
+    "manualMasks": "Extra manual masks",
+    "clearBoxes": "Clear manual masks",
+    "seamTitle": "Order & Overlap Seams",
+    "seamNote": "Trim overlapping bars and duplicate messages. Dotted guides never appear in the exported PNG.",
+    "showGuides": "Show seam guides in preview",
+    "resetCrops": "Reset all trims",
+    "exportTitle": "Export PNG",
+    "maxWidthLabel": "Max width",
+    "outputMode": "Long image mode",
+    "outSingle": "Single PNG",
+    "outSplit": "Auto-split",
+    "exportPng": "Download PNG",
+    "copyPng": "Copy image",
+    "shareTool": "Share this tool",
+    "unexpectedError": "Something went wrong.",
+    "resetReload": "Reset preferences",
+    "moreApps": "Explore more apps by TaiOne ↗",
+    "helpIntro": "Import 1–6 chat screenshots from LINE, Threads, or Instagram to redact private info and stitch them into one seamless long PNG. No auto-AI guessing — you stay in full control.",
+    "helpBatch": "Batch redaction: use the Left avatar column and Top name bar sliders to cover recurring avatars and headers across all screenshots at once.",
+    "helpManual": "Extra masks: switch to Draw mask and drag over any real name, handle, or phone number inside a bubble. Tap a mask to remove it, or press Undo.",
+    "helpSeams": "Overlap seams: open the Seams tab to reorder screenshots and trim overlapping top/bottom edges cleanly.",
+    "helpSafety": "Safe export: output stays within 12 MP and 14,000 px height to avoid iOS Safari crashes. Long strips auto-downscale or split into multiple PNGs.",
+    "helpPrivacy": "Privacy: everything runs locally in your browser. Screenshots are never uploaded or saved to browser storage.",
+    "toastLimit": "Maximum 6 screenshots kept.",
+    "toastCopied": "Image copied to clipboard.",
+    "toastCopyUnsupported": "Clipboard image copy unavailable. Download PNG instead.",
+    "toastExported": "PNG downloaded.",
+    "toastExportParts": "Exported {n} PNG parts.",
+    "toastShared": "Tool link copied.",
+    "toastReset": "Workspace cleared.",
+    "toastUndone": "Undid last change.",
+    "toastSampleLoaded": "Loaded 3 sample screenshots.",
+    "toastLoadFailed": "Could not read one or more image files.",
+    "confirmClear": "Clear all screenshots and manual masks?",
+    "safeTag": "Safe size",
+    "scaledTag": "Auto-scaled to stay safe (≤12 MP)",
+    "splitTag": "Splits into {n} safe PNGs",
+    "cropTop": "Trim top",
+    "cropBottom": "Trim bottom",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "removeImg": "Remove",
+    "seamLabel": "Seam {a} → {b}",
+    "singleTopLabel": "Top edge (#1)",
+    "singleBottomLabel": "Bottom edge (#{n})",
+    "boxSelected": "Mask #{i}",
+    "colorSlate": "Slate gray",
+    "colorInk": "Charcoal",
+    "colorPaper": "Warm white",
+    "colorPine": "Deep pine"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appTitle": "對話打碼拼長圖",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "clear": "全部清空",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "emptyTitle": "對話截圖一鍵打碼與無縫拼長圖",
+    "emptyDesc": "一次匯入 1～6 張 LINE、Threads 或 IG 對話截圖。批次遮蓋頭像欄與頂部名稱列、手動畫額外遮罩框、微調上下重疊裁切線，100% 本機匯出 PNG。",
+    "importImages": "選擇截圖",
+    "loadSample": "載入範例對話",
+    "localOnly": "100% 本機處理 · 零上傳 · 自動安全降採樣防閃退",
+    "modeScroll": "捲動",
+    "modeDraw": "畫遮罩框",
+    "undo": "復原",
+    "addMore": "加圖",
+    "deleteBox": "移除此框",
+    "hintScroll": "可單指捲動檢視長圖；切換到「畫遮罩框」即可拖曳遮蓋對話中的真名與帳號。",
+    "hintDraw": "在截圖上拖曳即可新增遮罩框；點選既有遮罩框可移除。",
+    "tabMask": "打碼",
+    "tabSeam": "接縫",
+    "tabExport": "匯出",
+    "batchTitle": "批次打碼",
+    "maskStyle": "遮罩樣式",
+    "styleMosaic": "馬賽克",
+    "styleSolid": "純色遮罩",
+    "mosaicSize": "馬賽克大小",
+    "solidColor": "遮罩顏色",
+    "avatarWidth": "左側頭像欄寬",
+    "headerHeight": "頂部名稱列高",
+    "headerAll": "頂部遮罩套用至全部截圖",
+    "manualMasks": "額外手動遮罩框",
+    "clearBoxes": "清除手動框",
+    "seamTitle": "順序與重疊裁切線",
+    "seamNote": "微調上下重疊區域與重複訊息；虛線僅供預覽，絕不會出現在匯出的 PNG 中。",
+    "showGuides": "預覽時顯示接縫虛線",
+    "resetCrops": "重設所有裁切",
+    "exportTitle": "匯出長圖 PNG",
+    "maxWidthLabel": "輸出寬度上限",
+    "outputMode": "長圖輸出模式",
+    "outSingle": "單張長圖",
+    "outSplit": "安全分段",
+    "exportPng": "下載 PNG",
+    "copyPng": "複製圖片",
+    "shareTool": "分享這個工具",
+    "unexpectedError": "發生未預期的錯誤。",
+    "resetReload": "重設偏好設定",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "helpIntro": "一次匯入 1～6 張 LINE、Threads 或 IG 對話截圖。本工具刻意不做不可靠的 AI 自動猜座標，改採半自動精準遮蓋，確保隱私安全。",
+    "helpBatch": "批次打碼：拖曳「左側頭像欄寬」與「頂部名稱列高」滑桿，即可一次套用馬賽克或純色遮罩到全部截圖。",
+    "helpManual": "額外遮罩：切換至「畫遮罩框」，在氣泡內的真名、帳號或電話上拖曳遮蓋；點選既有遮罩框可移除，誤操作可按「復原」。",
+    "helpSeams": "重疊接縫：切換到「接縫」調整順序，微調上一張底部與下一張頂部的裁切比例，接成無縫長圖。",
+    "helpSafety": "防閃退保護：輸出自動限制在 12 MP 與 14,000px 高度內（遠低於 iOS Safari 16.7MP 上限），超長對話會自動降採樣或改為分段匯出。",
+    "helpPrivacy": "隱私保證：所有影像運算皆在您的瀏覽器本機完成，圖片絕不會上傳或寫入瀏覽器儲存空間。",
+    "toastLimit": "最多保留 6 張截圖。",
+    "toastCopied": "已複製圖片到剪貼簿。",
+    "toastCopyUnsupported": "此瀏覽器不支援複製圖片，請改用「下載 PNG」。",
+    "toastExported": "已下載 PNG。",
+    "toastExportParts": "已分段匯出 {n} 張 PNG。",
+    "toastShared": "已複製工具連結。",
+    "toastReset": "已清空工作區。",
+    "toastUndone": "已復原上一步。",
+    "toastSampleLoaded": "已載入 3 張範例截圖。",
+    "toastLoadFailed": "部分圖片無法讀取。",
+    "confirmClear": "確定要清空全部截圖與手動遮罩框嗎？",
+    "safeTag": "安全尺寸",
+    "scaledTag": "已自動安全降採樣（≤12 MP）",
+    "splitTag": "將自動切成 {n} 張安全 PNG",
+    "cropTop": "裁掉頂部",
+    "cropBottom": "裁掉底部",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "removeImg": "移除",
+    "seamLabel": "接縫 {a} → {b}",
+    "singleTopLabel": "第 1 張頂部裁切",
+    "singleBottomLabel": "第 {n} 張底部裁切",
+    "boxSelected": "遮罩 #{i}",
+    "colorSlate": "霧灰",
+    "colorInk": "深炭",
+    "colorPaper": "柔白",
+    "colorPine": "深松綠"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appTitle": "对话打码拼长图",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "clear": "全部清空",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "emptyTitle": "聊天截图一键打码与无缝拼长图",
+    "emptyDesc": "一次导入 1～6 张聊天截图。批量遮盖头像栏与顶部名称栏、手动绘制额外遮罩框、微调上下重叠裁切线，100% 本地导出 PNG。",
+    "importImages": "选择截图",
+    "loadSample": "加载示例对话",
+    "localOnly": "100% 本地处理 · 零上传 · 自动安全降采样防闪退",
+    "modeScroll": "滚动",
+    "modeDraw": "画遮罩框",
+    "undo": "撤销",
+    "addMore": "加图",
+    "deleteBox": "移除此框",
+    "hintScroll": "可单指滚动查看长图；切换到“画遮罩框”即可拖拽遮盖对话中的真名与账号。",
+    "hintDraw": "在截图上拖拽即可新增遮罩框；点击已有遮罩框可移除。",
+    "tabMask": "打码",
+    "tabSeam": "接缝",
+    "tabExport": "导出",
+    "batchTitle": "批量打码",
+    "maskStyle": "遮罩样式",
+    "styleMosaic": "马赛克",
+    "styleSolid": "纯色遮罩",
+    "mosaicSize": "马赛克大小",
+    "solidColor": "遮罩颜色",
+    "avatarWidth": "左侧头像栏宽",
+    "headerHeight": "顶部名称栏高",
+    "headerAll": "顶部遮罩应用到全部截图",
+    "manualMasks": "额外手动遮罩框",
+    "clearBoxes": "清除手动框",
+    "seamTitle": "顺序与重叠裁切线",
+    "seamNote": "微调上下重叠区域与重复消息；虚线仅用于预览，不会出现在导出的 PNG 中。",
+    "showGuides": "预览时显示接缝虚线",
+    "resetCrops": "重置所有裁切",
+    "exportTitle": "导出长图 PNG",
+    "maxWidthLabel": "输出宽度上限",
+    "outputMode": "长图输出模式",
+    "outSingle": "单张长图",
+    "outSplit": "安全分段",
+    "exportPng": "下载 PNG",
+    "copyPng": "复制图片",
+    "shareTool": "分享此工具",
+    "unexpectedError": "发生未预期的错误。",
+    "resetReload": "重置偏好设置",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "helpIntro": "一次导入 1～6 张聊天截图，手动配合批量滑块安全打码并拼接长图。",
+    "helpBatch": "批量打码：拖动左侧头像栏宽和顶部名称栏高滑块，一次应用到所有截图。",
+    "helpManual": "额外遮罩：切换到“画遮罩框”，在真名、账号或电话上拖拽遮盖；点击可移除。",
+    "helpSeams": "重叠接缝：在“接缝”面板调整顺序并微调上下裁切线。",
+    "helpSafety": "安全导出：限制在 12 MP 与 14,000px 内，超长自动降采样或分段导出。",
+    "helpPrivacy": "隐私保证：100% 本地运行，图片不会上传或存入浏览器存储。",
+    "toastLimit": "最多保留 6 张截图。",
+    "toastCopied": "已复制图片到剪贴板。",
+    "toastCopyUnsupported": "当前浏览器不支持复制图片，请下载 PNG。",
+    "toastExported": "已下载 PNG。",
+    "toastExportParts": "已分段导出 {n} 张 PNG。",
+    "toastShared": "已复制工具链接。",
+    "toastReset": "已清空工作区。",
+    "toastUndone": "已撤销上一步。",
+    "toastSampleLoaded": "已加载 3 张示例截图。",
+    "toastLoadFailed": "部分图片无法读取。",
+    "confirmClear": "确定清空全部截图和手动遮罩框吗？",
+    "safeTag": "安全尺寸",
+    "scaledTag": "已自动安全降采样（≤12 MP）",
+    "splitTag": "将自动拆分为 {n} 张安全 PNG",
+    "cropTop": "裁掉顶部",
+    "cropBottom": "裁掉底部",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "removeImg": "移除",
+    "seamLabel": "接缝 {a} → {b}",
+    "singleTopLabel": "第 1 张顶部裁切",
+    "singleBottomLabel": "第 {n} 张底部裁切",
+    "boxSelected": "遮罩 #{i}",
+    "colorSlate": "雾灰",
+    "colorInk": "深炭",
+    "colorPaper": "柔白",
+    "colorPine": "深松绿"
+  },
+  "ja": {
+    "name": "日本語",
+    "appTitle": "トークぼかし結合",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認し、バージョン履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動検出",
+    "help": "ヘルプ",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」をタップします。",
+    "installAndroid": "Chrome の「⋮」から「インストール」または「ホーム画面に追加」を選びます。",
+    "download": "オフライン HTML をダウンロード",
+    "browserUpdates": "ブラウザはページを開くたびに更新を確認します。",
+    "updates": "ホーム画面版は「更新を確認してインストール」を押したときだけ更新されます。",
+    "downloadHelp": "現在の版をオフライン HTML として保存します。アプリ自体は更新されません。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版は再ダウンロードしてください。",
+    "author": "TaiOne は「台湾」に近い響きです。この小さなツールが台湾を少しでも身近に感じさせますように。",
+    "clear": "すべて消去",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新版です。",
+    "updated": "更新を保存しました。次回起動時に反映されます。",
+    "updateFailed": "更新に失敗しました。接続を確認してください。",
+    "emptyTitle": "トーク画面のぼかし＆縦長結合",
+    "emptyDesc": "LINE・Threads・IGのスクショを1〜6枚読み込み、アイコンと名前を一括マスク、手動枠追加、重なり調整して端末内でPNG出力できます。",
+    "importImages": "画像を選択",
+    "loadSample": "サンプルを読み込む",
+    "localOnly": "100%端末内処理 · アップロードなし · 安全縮小",
+    "modeScroll": "スクロール",
+    "modeDraw": "枠を描く",
+    "undo": "戻す",
+    "addMore": "追加",
+    "deleteBox": "枠を削除",
+    "hintScroll": "スクロールして確認。「枠を描く」に切り替えて名前やIDを隠せます。",
+    "hintDraw": "ドラッグしてマスク枠を追加。枠をタップすると削除できます。",
+    "tabMask": "ぼかし",
+    "tabSeam": "つなぎ目",
+    "tabExport": "書き出し",
+    "batchTitle": "一括マスク",
+    "maskStyle": "マスク種類",
+    "styleMosaic": "モザイク",
+    "styleSolid": "塗りつぶし",
+    "mosaicSize": "ブロックサイズ",
+    "solidColor": "色",
+    "avatarWidth": "左アイコン欄の幅",
+    "headerHeight": "上部名前バーの高さ",
+    "headerAll": "全画像の上部バーを隠す",
+    "manualMasks": "手動マスク枠",
+    "clearBoxes": "手動枠を消去",
+    "seamTitle": "並び替えと重なり調整",
+    "seamNote": "重複部分をトリミング。点線は出力PNGには含まれません。",
+    "showGuides": "つなぎ線を表示",
+    "resetCrops": "トリミングをリセット",
+    "exportTitle": "PNG書き出し",
+    "maxWidthLabel": "最大幅",
+    "outputMode": "出力モード",
+    "outSingle": "1枚に結合",
+    "outSplit": "安全分割",
+    "exportPng": "PNGをダウンロード",
+    "copyPng": "画像をコピー",
+    "shareTool": "このツールを共有",
+    "unexpectedError": "エラーが発生しました。",
+    "resetReload": "設定をリセット",
+    "moreApps": "TaiOne の他のアプリを見る ↗",
+    "helpIntro": "1〜6枚のチャット画像を端末内だけで安全にぼかし・結合します。",
+    "helpBatch": "一括スライダーでアイコン欄と上部バーをまとめて隠せます。",
+    "helpManual": "「枠を描く」モードで名前やアカウントをドラッグして隠せます。",
+    "helpSeams": "「つなぎ目」タブで順序や上下トリミングを微調整します。",
+    "helpSafety": "iOS Safari の制限を避けるため 12MP / 14,000px 以内に自動調整または分割します。",
+    "helpPrivacy": "画像はアップロードも保存もされません。",
+    "toastLimit": "最大6枚までです。",
+    "toastCopied": "画像をコピーしました。",
+    "toastCopyUnsupported": "画像コピーに非対応です。PNGを保存してください。",
+    "toastExported": "PNGを保存しました。",
+    "toastExportParts": "{n}枚のPNGを保存しました。",
+    "toastShared": "リンクをコピーしました。",
+    "toastReset": "クリアしました。",
+    "toastUndone": "元に戻しました。",
+    "toastSampleLoaded": "サンプル3枚を読み込みました。",
+    "toastLoadFailed": "読み込めない画像がありました。",
+    "confirmClear": "すべての画像とマスクを消去しますか？",
+    "safeTag": "安全サイズ",
+    "scaledTag": "安全サイズに自動縮小（≤12 MP）",
+    "splitTag": "{n}枚に自動分割",
+    "cropTop": "上を切る",
+    "cropBottom": "下を切る",
+    "moveUp": "上へ",
+    "moveDown": "下へ",
+    "removeImg": "削除",
+    "seamLabel": "つなぎ目 {a} → {b}",
+    "singleTopLabel": "1枚目・上端",
+    "singleBottomLabel": "{n}枚目・下端",
+    "boxSelected": "枠 #{i}",
+    "colorSlate": "グレー",
+    "colorInk": "チャコール",
+    "colorPaper": "オフホワイト",
+    "colorPine": "パイン"
+  },
+  "ko": {
+    "name": "한국어",
+    "appTitle": "채팅 모자이크 이어붙이기",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전을 새 탭에서 열거나 HTML 파일로 다운로드할 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 보기",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결 후 다시 열어 주세요.",
+    "language": "언어",
+    "auto": "자동 감지",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 누르세요.",
+    "installAndroid": "Chrome의 ⋮ 메뉴에서 설치 또는 홈 화면에 추가를 선택하세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저는 페이지를 열 때 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 '업데이트 확인 및 설치'를 누를 때만 업데이트됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML 파일로 저장합니다.",
+    "fixedVersion": "저장된 HTML은 온라인에서도 자동 업데이트되지 않습니다.",
+    "author": "TaiOne은 타이완(Taiwan)과 비슷한 발음입니다. 작은 도구가 대만을 가깝게 느끼게 하길 바랍니다.",
+    "clear": "모두 지우기",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "업데이트가 저장되었습니다. 다음 실행 시 적용됩니다.",
+    "updateFailed": "업데이트 실패. 연결을 확인하세요.",
+    "emptyTitle": "채팅 캡처 가리기 및 길게 합치기",
+    "emptyDesc": "1~6장의 캡처를 불러와 프로필과 상단 이름을 일괄 가리고, 수동 박스와 겹침선을 조절해 기기 내에서 PNG로 저장하세요.",
+    "importImages": "캡처 선택",
+    "loadSample": "예시 불러오기",
+    "localOnly": "100% 기기 내 처리 · 업로드 없음 · 안전 축소",
+    "modeScroll": "스크롤",
+    "modeDraw": "박스 그리기",
+    "undo": "실행 취소",
+    "addMore": "추가",
+    "deleteBox": "삭제",
+    "hintScroll": "스크롤로 확인하고 '박스 그리기'로 이름과 아이디를 가리세요.",
+    "hintDraw": "드래그해 가림 박스를 추가하고 탭해서 제거하세요.",
+    "tabMask": "가리기",
+    "tabSeam": "이음새",
+    "tabExport": "저장",
+    "batchTitle": "일괄 가리기",
+    "maskStyle": "가림 스타일",
+    "styleMosaic": "모자이크",
+    "styleSolid": "단색",
+    "mosaicSize": "블록 크기",
+    "solidColor": "색상",
+    "avatarWidth": "왼쪽 프로필 너비",
+    "headerHeight": "상단 이름 높이",
+    "headerAll": "모든 캡처 상단 가리기",
+    "manualMasks": "수동 가림 박스",
+    "clearBoxes": "수동 박스 지우기",
+    "seamTitle": "순서 및 겹침 자르기",
+    "seamNote": "중복 부분을 자르세요. 점선은 저장된 PNG에 보이지 않습니다.",
+    "showGuides": "이음새 가이드 표시",
+    "resetCrops": "자르기 초기화",
+    "exportTitle": "PNG 저장",
+    "maxWidthLabel": "최대 너비",
+    "outputMode": "출력 모드",
+    "outSingle": "한 장으로",
+    "outSplit": "자동 분할",
+    "exportPng": "PNG 다운로드",
+    "copyPng": "이미지 복사",
+    "shareTool": "이 도구 공유",
+    "unexpectedError": "오류가 발생했습니다.",
+    "resetReload": "설정 초기화",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗",
+    "helpIntro": "1~6장의 채팅 캡처를 업로드 없이 안전하게 가리고 이어붙입니다.",
+    "helpBatch": "슬라이더로 모든 캡처의 프로필과 상단 바를 한 번에 가립니다.",
+    "helpManual": "'박스 그리기'에서 실명이나 계정을 드래그해 가리세요.",
+    "helpSeams": "'이음새' 탭에서 순서와 상하 자르기를 조절하세요.",
+    "helpSafety": "iOS Safari 오류 방지를 위해 12MP 및 14,000px 이하로 제한하거나 분할합니다.",
+    "helpPrivacy": "이미지는 절대 업로드되거나 저장되지 않습니다.",
+    "toastLimit": "최대 6장까지 가능합니다.",
+    "toastCopied": "이미지가 복사되었습니다.",
+    "toastCopyUnsupported": "복사를 지원하지 않습니다. PNG를 다운로드하세요.",
+    "toastExported": "PNG가 저장되었습니다.",
+    "toastExportParts": "PNG {n}장을 저장했습니다.",
+    "toastShared": "링크가 복사되었습니다.",
+    "toastReset": "초기화되었습니다.",
+    "toastUndone": "되돌렸습니다.",
+    "toastSampleLoaded": "예시 3장을 불러왔습니다.",
+    "toastLoadFailed": "읽지 못한 이미지가 있습니다.",
+    "confirmClear": "모든 캡처와 가림 박스를 지울까요?",
+    "safeTag": "안전 크기",
+    "scaledTag": "안전 크기로 자동 축소 (≤12 MP)",
+    "splitTag": "{n}장으로 자동 분할",
+    "cropTop": "위 자르기",
+    "cropBottom": "아래 자르기",
+    "moveUp": "위로",
+    "moveDown": "아래로",
+    "removeImg": "삭제",
+    "seamLabel": "이음새 {a} → {b}",
+    "singleTopLabel": "1번 위쪽",
+    "singleBottomLabel": "{n}번 아래쪽",
+    "boxSelected": "박스 #{i}",
+    "colorSlate": "슬레이트",
+    "colorInk": "차콜",
+    "colorPaper": "오프화이트",
+    "colorPine": "딥파인"
+  },
+  "es": {
+    "name": "Español",
+    "appTitle": "Desenfoque y unión de chats",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en una nueva pestaña o descarga su HTML.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores.",
+    "pastUnavailable": "Conéctate a internet y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre ⋮ y elige Instalar o Añadir a pantalla de inicio.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir esta página.",
+    "updates": "En la app instalada, pulsa «Buscar actualizaciones e instalar».",
+    "downloadHelp": "Guarda esta versión como archivo HTML sin conexión.",
+    "fixedVersion": "Este HTML no se actualiza solo, ni siquiera con conexión.",
+    "author": "TaiOne suena como Taiwán. Ojalá estas herramientas acerquen un poco a Taiwán.",
+    "clear": "Borrar todo",
+    "checkUpdate": "Buscar actualizaciones e instalar",
+    "checking": "Comprobando…",
+    "latest": "Ya está actualizada.",
+    "updated": "Actualización guardada. Se aplicará al volver a abrir.",
+    "updateFailed": "Error al actualizar. Reintenta con conexión.",
+    "emptyTitle": "Oculta y une capturas de chat",
+    "emptyDesc": "Importa 1–6 capturas. Difumina avatares y barras superiores en lote, dibuja recuadros extra, ajusta solapamientos y exporta en PNG localmente.",
+    "importImages": "Elegir capturas",
+    "loadSample": "Probar ejemplo",
+    "localOnly": "100% local · Sin subidas · Escalado seguro PNG",
+    "modeScroll": "Desplazar",
+    "modeDraw": "Dibujar",
+    "undo": "Deshacer",
+    "addMore": "Añadir",
+    "deleteBox": "Quitar",
+    "hintScroll": "Desplaza para revisar o cambia a Dibujar para tapar nombres.",
+    "hintDraw": "Arrastra sobre la captura para añadir un máscara. Toca una para quitarla.",
+    "tabMask": "Ocultar",
+    "tabSeam": "Uniones",
+    "tabExport": "Exportar",
+    "batchTitle": "Ocultación en lote",
+    "maskStyle": "Estilo",
+    "styleMosaic": "Mosaico",
+    "styleSolid": "Sólido",
+    "mosaicSize": "Tamaño de bloque",
+    "solidColor": "Color",
+    "avatarWidth": "Columna de avatares",
+    "headerHeight": "Barra superior",
+    "headerAll": "Aplicar barra superior a todas",
+    "manualMasks": "Máscaras manuales",
+    "clearBoxes": "Borrar manuales",
+    "seamTitle": "Orden y solapamientos",
+    "seamNote": "Recorta bordes duplicados. Las líneas guía no salen en el PNG.",
+    "showGuides": "Mostrar líneas guía",
+    "resetCrops": "Restablecer recortes",
+    "exportTitle": "Exportar PNG",
+    "maxWidthLabel": "Ancho máximo",
+    "outputMode": "Modo de salida",
+    "outSingle": "Un PNG",
+    "outSplit": "Dividir",
+    "exportPng": "Descargar PNG",
+    "copyPng": "Copiar imagen",
+    "shareTool": "Compartir herramienta",
+    "unexpectedError": "Algo salió mal.",
+    "resetReload": "Restablecer",
+    "moreApps": "Más apps de TaiOne ↗",
+    "helpIntro": "Edita 1–6 capturas de chat localmente sin subir nada.",
+    "helpBatch": "Usa los deslizadores para cubrir avatares y encabezados en todas las capturas.",
+    "helpManual": "Cambia a Dibujar para tapar nombres o usuarios manualmente.",
+    "helpSeams": "Ajusta orden y recortes en la pestaña Uniones.",
+    "helpSafety": "Límite seguro de 12 MP y 14 000 px para evitar fallos en iOS Safari.",
+    "helpPrivacy": "Las imágenes nunca salen de tu navegador.",
+    "toastLimit": "Máximo 6 capturas.",
+    "toastCopied": "Imagen copiada.",
+    "toastCopyUnsupported": "No se puede copiar la imagen; descarga el PNG.",
+    "toastExported": "PNG descargado.",
+    "toastExportParts": "{n} partes PNG descargadas.",
+    "toastShared": "Enlace copiado.",
+    "toastReset": "Espacio borrado.",
+    "toastUndone": "Acción deshecha.",
+    "toastSampleLoaded": "3 capturas de ejemplo cargadas.",
+    "toastLoadFailed": "No se pudo leer alguna imagen.",
+    "confirmClear": "¿Borrar todas las capturas y máscaras?",
+    "safeTag": "Tamaño seguro",
+    "scaledTag": "Escalado seguro (≤12 MP)",
+    "splitTag": "Se divide en {n} PNG",
+    "cropTop": "Recortar arriba",
+    "cropBottom": "Recortar abajo",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "removeImg": "Quitar",
+    "seamLabel": "Unión {a} → {b}",
+    "singleTopLabel": "Borde superior (#1)",
+    "singleBottomLabel": "Borde inferior (#{n})",
+    "boxSelected": "Máscara #{i}",
+    "colorSlate": "Gris pizarra",
+    "colorInk": "Carbón",
+    "colorPaper": "Blanco cálido",
+    "colorPine": "Verde pino"
+  },
+  "pt": {
+    "name": "Português",
+    "appTitle": "Desfoque e junção de chats",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba ou baixe seu arquivo HTML.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Nenhuma versão anterior.",
+    "pastUnavailable": "Conecte-se à internet e tente novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início.",
+    "installAndroid": "No Chrome, abra ⋮ e toque em Instalar ou Adicionar à tela inicial.",
+    "download": "Baixar HTML offline",
+    "browserUpdates": "O navegador verifica atualizações ao abrir a página.",
+    "updates": "No app instalado, toque em “Verificar atualizações e instalar”.",
+    "downloadHelp": "Salva esta versão como HTML offline.",
+    "fixedVersion": "Este arquivo HTML não atualiza sozinho.",
+    "author": "TaiOne lembra Taiwan. Espero que estas ferramentas aproximem você de Taiwan.",
+    "clear": "Limpar tudo",
+    "checkUpdate": "Verificar atualizações e instalar",
+    "checking": "Verificando…",
+    "latest": "Já está atualizado.",
+    "updated": "Atualização salva para a próxima abertura.",
+    "updateFailed": "Falha ao atualizar. Tente online.",
+    "emptyTitle": "Oculte e junte capturas de chat",
+    "emptyDesc": "Importe 1–6 capturas. Oculte avatares e barras em lote, desenhe caixas extras, ajuste cortes e exporte PNG localmente.",
+    "importImages": "Escolher capturas",
+    "loadSample": "Carregar exemplo",
+    "localOnly": "100% local · Sem envios · Redimensionamento seguro",
+    "modeScroll": "Rolar",
+    "modeDraw": "Desenhar",
+    "undo": "Desfazer",
+    "addMore": "Adicionar",
+    "deleteBox": "Remover",
+    "hintScroll": "Role para revisar ou mude para Desenhar para cobrir nomes.",
+    "hintDraw": "Arraste para criar uma máscara. Toque nela para remover.",
+    "tabMask": "Ocultar",
+    "tabSeam": "Junções",
+    "tabExport": "Exportar",
+    "batchTitle": "Ocultação em lote",
+    "maskStyle": "Estilo",
+    "styleMosaic": "Mosaico",
+    "styleSolid": "Sólido",
+    "mosaicSize": "Tamanho do bloco",
+    "solidColor": "Cor",
+    "avatarWidth": "Coluna de avatares",
+    "headerHeight": "Barra superior",
+    "headerAll": "Aplicar barra superior a todas",
+    "manualMasks": "Máscaras manuais",
+    "clearBoxes": "Limpar manuais",
+    "seamTitle": "Ordem e cortes",
+    "seamNote": "Corte áreas duplicadas. Linhas guia não vão no PNG.",
+    "showGuides": "Mostrar linhas guia",
+    "resetCrops": "Redefinir cortes",
+    "exportTitle": "Exportar PNG",
+    "maxWidthLabel": "Largura máxima",
+    "outputMode": "Modo de saída",
+    "outSingle": "PNG único",
+    "outSplit": "Dividir",
+    "exportPng": "Baixar PNG",
+    "copyPng": "Copiar imagem",
+    "shareTool": "Compartilhar ferramenta",
+    "unexpectedError": "Algo deu errado.",
+    "resetReload": "Redefinir",
+    "moreApps": "Mais apps de TaiOne ↗",
+    "helpIntro": "Processe 1–6 capturas de chat no navegador sem upload.",
+    "helpBatch": "Ajuste avatares e topo para todas as capturas de uma vez.",
+    "helpManual": "Desenhe caixas sobre nomes ou telefones.",
+    "helpSeams": "Ajuste ordem e sobreposições na aba Junções.",
+    "helpSafety": "Limite de 12 MP / 14.000 px para evitar falhas no Safari iOS.",
+    "helpPrivacy": "As imagens nunca são enviadas nem salvas.",
+    "toastLimit": "Máximo de 6 capturas.",
+    "toastCopied": "Imagem copiada.",
+    "toastCopyUnsupported": "Cópia indisponível; baixe o PNG.",
+    "toastExported": "PNG baixado.",
+    "toastExportParts": "{n} PNGs exportados.",
+    "toastShared": "Link copiado.",
+    "toastReset": "Área limpa.",
+    "toastUndone": "Ação desfeita.",
+    "toastSampleLoaded": "3 exemplos carregados.",
+    "toastLoadFailed": "Não foi possível ler uma imagem.",
+    "confirmClear": "Limpar todas as capturas e máscaras?",
+    "safeTag": "Tamanho seguro",
+    "scaledTag": "Reduzido para segurança (≤12 MP)",
+    "splitTag": "Divide em {n} PNGs",
+    "cropTop": "Cortar topo",
+    "cropBottom": "Cortar base",
+    "moveUp": "Subir",
+    "moveDown": "Descer",
+    "removeImg": "Remover",
+    "seamLabel": "Junção {a} → {b}",
+    "singleTopLabel": "Topo (#1)",
+    "singleBottomLabel": "Base (#{n})",
+    "boxSelected": "Máscara #{i}",
+    "colorSlate": "Cinza",
+    "colorInk": "Carvão",
+    "colorPaper": "Branco quente",
+    "colorPine": "Verde pinho"
+  },
+  "fr": {
+    "name": "Français",
+    "appTitle": "Floutage et montage de chats",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version figée dans un onglet ou téléchargez son HTML.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Tout afficher",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure.",
+    "pastUnavailable": "Reconnectez-vous pour réessayer.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil.",
+    "installAndroid": "Dans Chrome, ouvrez ⋮ puis Installer ou Ajouter à l’écran d’accueil.",
+    "download": "Télécharger le HTML hors ligne",
+    "browserUpdates": "Le navigateur vérifie les mises à jour à l’ouverture.",
+    "updates": "Dans l’app installée, appuyez sur « Vérifier les mises à jour ».",
+    "downloadHelp": "Enregistre cette version en HTML autonome.",
+    "fixedVersion": "Ce fichier HTML ne se met jamais à jour seul.",
+    "author": "TaiOne évoque Taïwan. Puissent ces outils vous en rapprocher.",
+    "clear": "Tout effacer",
+    "checkUpdate": "Vérifier les mises à jour",
+    "checking": "Vérification…",
+    "latest": "Déjà à jour.",
+    "updated": "Mise à jour enregistrée pour la prochaine ouverture.",
+    "updateFailed": "Échec. Réessayez en ligne.",
+    "emptyTitle": "Masquer et assembler des chats",
+    "emptyDesc": "Importez 1 à 6 captures. Masquez avatars et bandeaux en lot, ajoutez des zones manuelles, ajustez les raccords et exportez en PNG localement.",
+    "importImages": "Choisir des captures",
+    "loadSample": "Charger un exemple",
+    "localOnly": "100 % local · Aucun envoi · Export PNG sécurisé",
+    "modeScroll": "Défiler",
+    "modeDraw": "Masquer",
+    "undo": "Annuler",
+    "addMore": "Ajouter",
+    "deleteBox": "Supprimer",
+    "hintScroll": "Défilez pour vérifier, ou passez en Masquer pour tracer un cadre.",
+    "hintDraw": "Glissez pour ajouter un masque. Touchez-le pour le retirer.",
+    "tabMask": "Masques",
+    "tabSeam": "Raccords",
+    "tabExport": "Export",
+    "batchTitle": "Masquage groupé",
+    "maskStyle": "Style",
+    "styleMosaic": "Mosaïque",
+    "styleSolid": "Uni",
+    "mosaicSize": "Taille des blocs",
+    "solidColor": "Couleur",
+    "avatarWidth": "Colonne avatars",
+    "headerHeight": "Bandeau supérieur",
+    "headerAll": "Masquer le bandeau sur toutes",
+    "manualMasks": "Masques manuels",
+    "clearBoxes": "Effacer manuels",
+    "seamTitle": "Ordre et chevauchements",
+    "seamNote": "Rognez les doublons. Les repères sont exclus du PNG.",
+    "showGuides": "Afficher les repères",
+    "resetCrops": "Réinitialiser les coupes",
+    "exportTitle": "Exporter PNG",
+    "maxWidthLabel": "Largeur max.",
+    "outputMode": "Mode d’export",
+    "outSingle": "PNG unique",
+    "outSplit": "Découper",
+    "exportPng": "Télécharger PNG",
+    "copyPng": "Copier l’image",
+    "shareTool": "Partager cet outil",
+    "unexpectedError": "Une erreur est survenue.",
+    "resetReload": "Réinitialiser",
+    "moreApps": "Autres apps de TaiOne ↗",
+    "helpIntro": "Masquez et assemblez 1 à 6 captures localement.",
+    "helpBatch": "Utilisez les curseurs pour masquer avatars et en-têtes d’un coup.",
+    "helpManual": "Tracez des zones sur les noms ou identifiants.",
+    "helpSeams": "Ajustez l’ordre et les coupes dans Raccords.",
+    "helpSafety": "Limité à 12 MP et 14 000 px pour éviter les plantages iOS Safari.",
+    "helpPrivacy": "Aucune image n’est envoyée ni stockée.",
+    "toastLimit": "6 captures maximum.",
+    "toastCopied": "Image copiée.",
+    "toastCopyUnsupported": "Copie impossible ; téléchargez le PNG.",
+    "toastExported": "PNG téléchargé.",
+    "toastExportParts": "{n} fichiers PNG exportés.",
+    "toastShared": "Lien copié.",
+    "toastReset": "Espace vidé.",
+    "toastUndone": "Action annulée.",
+    "toastSampleLoaded": "3 exemples chargés.",
+    "toastLoadFailed": "Impossible de lire une image.",
+    "confirmClear": "Effacer toutes les captures et masques ?",
+    "safeTag": "Taille sûre",
+    "scaledTag": "Réduit pour sécurité (≤12 MP)",
+    "splitTag": "Découpé en {n} PNG",
+    "cropTop": "Rogner le haut",
+    "cropBottom": "Rogner le bas",
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
+    "removeImg": "Retirer",
+    "seamLabel": "Raccord {a} → {b}",
+    "singleTopLabel": "Haut (#1)",
+    "singleBottomLabel": "Bas (#{n})",
+    "boxSelected": "Masque #{i}",
+    "colorSlate": "Ardoise",
+    "colorInk": "Charbon",
+    "colorPaper": "Blanc chaud",
+    "colorPine": "Pin profond"
+  },
+  "de": {
+    "name": "Deutsch",
+    "appTitle": "Chat-Schwärzer & Stitcher",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version im neuen Tab oder lade die HTML-Datei herunter.",
+    "openPast": "Öffnen",
+    "savePast": "Laden",
+    "pastAll": "Alle Versionen zeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen vorhanden.",
+    "pastUnavailable": "Internetverbindung prüfen und erneut öffnen.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari: Teilen → Zum Home-Bildschirm → Hinzufügen.",
+    "installAndroid": "In Chrome: ⋮ → Installieren oder Zum Startbildschirm hinzufügen.",
+    "download": "Offline-HTML herunterladen",
+    "browserUpdates": "Der Browser prüft beim Öffnen auf neue Versionen.",
+    "updates": "In der installierten App über „Nach Updates suchen“ aktualisieren.",
+    "downloadHelp": "Speichert diese Version als Offline-HTML-Datei.",
+    "fixedVersion": "Die gespeicherte HTML-Datei aktualisiert sich nicht selbst.",
+    "author": "TaiOne klingt wie Taiwan. Mögen dir diese kleinen Tools Taiwan näherbringen.",
+    "clear": "Alles löschen",
+    "checkUpdate": "Nach Updates suchen",
+    "checking": "Prüfe…",
+    "latest": "Bereits aktuell.",
+    "updated": "Update gespeichert. Wird beim nächsten Öffnen aktiv.",
+    "updateFailed": "Update fehlgeschlagen. Online erneut versuchen.",
+    "emptyTitle": "Chat-Screenshots schwärzen & zusammenfügen",
+    "emptyDesc": "Importiere 1–6 Screenshots. Verdecke Avatare und Kopfzeilen im Stapel, zeichne zusätzliche Balken, passe Überlappungen an und exportiere lokal als PNG.",
+    "importImages": "Screenshots wählen",
+    "loadSample": "Beispiel laden",
+    "localOnly": "100 % lokal · Keine Uploads · Sicheres PNG-Skalieren",
+    "modeScroll": "Scrollen",
+    "modeDraw": "Schwärzen",
+    "undo": "Rückgängig",
+    "addMore": "Plus",
+    "deleteBox": "Entfernen",
+    "hintScroll": "Zum Prüfen scrollen oder auf Schwärzen umschalten.",
+    "hintDraw": "Ziehen, um eine Maske hinzuzufügen. Antippen zum Entfernen.",
+    "tabMask": "Schwärzen",
+    "tabSeam": "Nähte",
+    "tabExport": "Export",
+    "batchTitle": "Stapel-Schwärzung",
+    "maskStyle": "Maskenstil",
+    "styleMosaic": "Mosaik",
+    "styleSolid": "Vollfarbe",
+    "mosaicSize": "Blockgröße",
+    "solidColor": "Farbe",
+    "avatarWidth": "Linke Avatar-Spalte",
+    "headerHeight": "Obere Namensleiste",
+    "headerAll": "Kopfzeile auf alle anwenden",
+    "manualMasks": "Manuelle Masken",
+    "clearBoxes": "Manuelle löschen",
+    "seamTitle": "Reihenfolge & Überlappung",
+    "seamNote": "Überlappungen beschneiden. Hilfslinien fehlen im PNG.",
+    "showGuides": "Hilfslinien anzeigen",
+    "resetCrops": "Schnitte zurücksetzen",
+    "exportTitle": "PNG exportieren",
+    "maxWidthLabel": "Maximale Breite",
+    "outputMode": "Ausgabemodus",
+    "outSingle": "Einzel-PNG",
+    "outSplit": "Aufteilen",
+    "exportPng": "PNG herunterladen",
+    "copyPng": "Bild kopieren",
+    "shareTool": "Tool teilen",
+    "unexpectedError": "Ein Fehler ist aufgetreten.",
+    "resetReload": "Zurücksetzen",
+    "moreApps": "Weitere Apps von TaiOne ↗",
+    "helpIntro": "Bearbeite 1–6 Chat-Screenshots vollständig lokal im Browser.",
+    "helpBatch": "Mit den Reglern werden Avatare und Kopfzeilen überall verdeckt.",
+    "helpManual": "Ziehe Balken über Namen oder Kontodaten.",
+    "helpSeams": "Im Tab Nähte sortieren und Überlappungen zuschneiden.",
+    "helpSafety": "Begrenzt auf 12 MP / 14.000 px zum Schutz vor iOS-Safari-Abstürzen.",
+    "helpPrivacy": "Bilder verlassen niemals dein Gerät.",
+    "toastLimit": "Maximal 6 Screenshots.",
+    "toastCopied": "Bild kopiert.",
+    "toastCopyUnsupported": "Kopieren nicht unterstützt; bitte PNG laden.",
+    "toastExported": "PNG heruntergeladen.",
+    "toastExportParts": "{n} PNG-Teile exportiert.",
+    "toastShared": "Link kopiert.",
+    "toastReset": "Geleert.",
+    "toastUndone": "Rückgängig gemacht.",
+    "toastSampleLoaded": "3 Beispiele geladen.",
+    "toastLoadFailed": "Bild konnte nicht gelesen werden.",
+    "confirmClear": "Alle Screenshots und Masken löschen?",
+    "safeTag": "Sichere Größe",
+    "scaledTag": "Sicher skaliert (≤12 MP)",
+    "splitTag": "Teilt in {n} PNGs",
+    "cropTop": "Oben kürzen",
+    "cropBottom": "Unten kürzen",
+    "moveUp": "Hoch",
+    "moveDown": "Runter",
+    "removeImg": "Weg",
+    "seamLabel": "Naht {a} → {b}",
+    "singleTopLabel": "Oben (#1)",
+    "singleBottomLabel": "Unten (#{n})",
+    "boxSelected": "Maske #{i}",
+    "colorSlate": "Schiefergrau",
+    "colorInk": "Anthrazit",
+    "colorPaper": "Warmweiß",
+    "colorPine": "Tannengrün"
+  },
+  "it": {
+    "name": "Italiano",
+    "appTitle": "Sfoca e unisci chat",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in un’altra scheda o scarica l’HTML.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente.",
+    "pastUnavailable": "Controlla la connessione e riprova.",
+    "language": "Lingua",
+    "auto": "Automatico",
+    "help": "Aiuto",
+    "close": "Chiudi",
+    "installApple": "In Safari, tocca Condividi → Aggiungi alla schermata Home.",
+    "installAndroid": "In Chrome, apri ⋮ → Installa o Aggiungi a schermata Home.",
+    "download": "Scarica HTML offline",
+    "browserUpdates": "Il browser controlla gli aggiornamenti all’apertura.",
+    "updates": "Nell’app installata usa «Controlla aggiornamenti e installa».",
+    "downloadHelp": "Salva questa versione come HTML offline.",
+    "fixedVersion": "Questo HTML non si aggiorna da solo.",
+    "author": "TaiOne suona come Taiwan. Spero che questi strumenti ti avvicinino a Taiwan.",
+    "clear": "Cancella tutto",
+    "checkUpdate": "Controlla aggiornamenti",
+    "checking": "Verifica…",
+    "latest": "Già aggiornato.",
+    "updated": "Aggiornamento salvato per il prossimo avvio.",
+    "updateFailed": "Errore di aggiornamento.",
+    "emptyTitle": "Oscura e unisci screenshot di chat",
+    "emptyDesc": "Importa 1–6 screenshot. Copri avatar e intestazioni in blocco, aggiungi riquadri manuali, allinea i bordi ed esporta PNG in locale.",
+    "importImages": "Scegli screenshot",
+    "loadSample": "Prova esempio",
+    "localOnly": "100% locale · Zero upload · Ridimensionamento sicuro",
+    "modeScroll": "Scorri",
+    "modeDraw": "Disegna",
+    "undo": "Annulla",
+    "addMore": "Aggiungi",
+    "deleteBox": "Rimuovi",
+    "hintScroll": "Scorri per controllare o passa a Disegna per coprire nomi.",
+    "hintDraw": "Trascina per aggiungere un rettangolo. Toccalo per rimuoverlo.",
+    "tabMask": "Oscura",
+    "tabSeam": "Giunzioni",
+    "tabExport": "Esporta",
+    "batchTitle": "Oscuramento in blocco",
+    "maskStyle": "Stile",
+    "styleMosaic": "Mosaico",
+    "styleSolid": "Pieno",
+    "mosaicSize": "Dimensione blocchi",
+    "solidColor": "Colore",
+    "avatarWidth": "Colonna avatar",
+    "headerHeight": "Barra superiore",
+    "headerAll": "Applica barra superiore a tutte",
+    "manualMasks": "Maschere manuali",
+    "clearBoxes": "Pulisci manuali",
+    "seamTitle": "Ordine e ritagli",
+    "seamNote": "Ritaglia parti duplicate. Le linee guida non escono nel PNG.",
+    "showGuides": "Mostra linee guida",
+    "resetCrops": "Azzera ritagli",
+    "exportTitle": "Esporta PNG",
+    "maxWidthLabel": "Larghezza max.",
+    "outputMode": "Modalità output",
+    "outSingle": "PNG unico",
+    "outSplit": "Dividi",
+    "exportPng": "Scarica PNG",
+    "copyPng": "Copia immagine",
+    "shareTool": "Condividi strumento",
+    "unexpectedError": "Si è verificato un errore.",
+    "resetReload": "Reimposta",
+    "moreApps": "Altre app di TaiOne ↗",
+    "helpIntro": "Modifica 1–6 screenshot localmente senza caricarli online.",
+    "helpBatch": "I cursori coprono avatar e barra superiore ovunque.",
+    "helpManual": "Trascina sui nomi o numeri per oscurarli.",
+    "helpSeams": "Sistema ordine e sovrapposizioni in Giunzioni.",
+    "helpSafety": "Limite di 12 MP e 14.000 px contro arresti di iOS Safari.",
+    "helpPrivacy": "Le immagini restano solo sul dispositivo.",
+    "toastLimit": "Massimo 6 screenshot.",
+    "toastCopied": "Immagine copiata.",
+    "toastCopyUnsupported": "Copia non supportata; scarica il PNG.",
+    "toastExported": "PNG scaricato.",
+    "toastExportParts": "{n} PNG esportati.",
+    "toastShared": "Link copiato.",
+    "toastReset": "Svuotato.",
+    "toastUndone": "Operazione annullata.",
+    "toastSampleLoaded": "3 esempi caricati.",
+    "toastLoadFailed": "Impossibile leggere un’immagine.",
+    "confirmClear": "Cancellare tutti gli screenshot e le maschere?",
+    "safeTag": "Dimensione sicura",
+    "scaledTag": "Ridotto per sicurezza (≤12 MP)",
+    "splitTag": "Diviso in {n} PNG",
+    "cropTop": "Taglia sopra",
+    "cropBottom": "Taglia sotto",
+    "moveUp": "Su",
+    "moveDown": "Giù",
+    "removeImg": "Elimina",
+    "seamLabel": "Giunzione {a} → {b}",
+    "singleTopLabel": "Alto (#1)",
+    "singleBottomLabel": "Basso (#{n})",
+    "boxSelected": "Maschera #{i}",
+    "colorSlate": "Ardesia",
+    "colorInk": "Antracite",
+    "colorPaper": "Bianco caldo",
+    "colorPine": "Verde pino"
+  },
+  "ru": {
+    "name": "Русский",
+    "appTitle": "Блюр и склейка чатов",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте старую версию в новой вкладке или скачайте HTML.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Показать все",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Предыдущих версий нет.",
+    "pastUnavailable": "Проверьте сеть и повторите попытку.",
+    "language": "Язык",
+    "auto": "Авто",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari: Поделиться → На экран «Домой» → Добавить.",
+    "installAndroid": "В Chrome: меню ⋮ → Установить или Добавить на гл. экран.",
+    "download": "Скачать офлайн HTML",
+    "browserUpdates": "Браузер проверяет обновления при открытии.",
+    "updates": "В установленном приложении нажмите «Проверить обновления».",
+    "downloadHelp": "Сохраняет текущую версию в офлайн HTML.",
+    "fixedVersion": "Файл HTML не обновляется автоматически.",
+    "author": "TaiOne созвучно Тайваню. Надеюсь, эти утилиты сделают его ближе.",
+    "clear": "Очистить всё",
+    "checkUpdate": "Проверить обновления",
+    "checking": "Проверка…",
+    "latest": "Актуальная версия.",
+    "updated": "Обновление сохранено до следующего запуска.",
+    "updateFailed": "Ошибка обновления.",
+    "emptyTitle": "Скрыть и склеить скриншоты чата",
+    "emptyDesc": "Добавьте 1–6 скриншотов. Пакетно скройте аватары и шапку, рисуйте рамки вручную, подгоните стыки и сохраните PNG локально.",
+    "importImages": "Выбрать скриншоты",
+    "loadSample": "Открыть пример",
+    "localOnly": "100% локально · Без загрузки · Безопасный размер PNG",
+    "modeScroll": "Прокрутка",
+    "modeDraw": "Рисовать",
+    "undo": "Отменить",
+    "addMore": "Добавить",
+    "deleteBox": "Удалить",
+    "hintScroll": "Прокрутите для проверки или переключитесь на Рисовать.",
+    "hintDraw": "Потяните, чтобы скрыть область. Нажмите на рамку, чтобы удалить.",
+    "tabMask": "Маски",
+    "tabSeam": "Стыки",
+    "tabExport": "Экспорт",
+    "batchTitle": "Пакетное скрытие",
+    "maskStyle": "Стиль",
+    "styleMosaic": "Мозаика",
+    "styleSolid": "Заливка",
+    "mosaicSize": "Размер пикселя",
+    "solidColor": "Цвет",
+    "avatarWidth": "Ширина столбца аватаров",
+    "headerHeight": "Высота верхней панели",
+    "headerAll": "Скрыть верх на всех скриншотах",
+    "manualMasks": "Ручные рамки",
+    "clearBoxes": "Очистить рамки",
+    "seamTitle": "Порядок и стыки",
+    "seamNote": "Обрежьте дубликаты. Пунктир не попадёт в PNG.",
+    "showGuides": "Показывать линии стыка",
+    "resetCrops": "Сбросить обрезку",
+    "exportTitle": "Экспорт PNG",
+    "maxWidthLabel": "Макс. ширина",
+    "outputMode": "Режим вывода",
+    "outSingle": "Один PNG",
+    "outSplit": "Разделить",
+    "exportPng": "Скачать PNG",
+    "copyPng": "Копировать",
+    "shareTool": "Поделиться",
+    "unexpectedError": "Произошла ошибка.",
+    "resetReload": "Сбросить",
+    "moreApps": "Другие приложения TaiOne ↗",
+    "helpIntro": "Обработка 1–6 скриншотов чата только в браузере.",
+    "helpBatch": "Ползунки скрывают аватары и шапку сразу на всех фото.",
+    "helpManual": "Закрашивайте имена и контакты вручную.",
+    "helpSeams": "Настройте порядок и края на вкладке Стыки.",
+    "helpSafety": "Лимит 12 МП / 14 000 пикс. защищает от сбоев iOS Safari.",
+    "helpPrivacy": "Изображения никуда не отправляются.",
+    "toastLimit": "Максимум 6 скриншотов.",
+    "toastCopied": "Изображение скопировано.",
+    "toastCopyUnsupported": "Копирование недоступно; скачайте PNG.",
+    "toastExported": "PNG скачан.",
+    "toastExportParts": "Сохранено {n} PNG.",
+    "toastShared": "Ссылка скопирована.",
+    "toastReset": "Очищено.",
+    "toastUndone": "Отменено.",
+    "toastSampleLoaded": "Загружено 3 примера.",
+    "toastLoadFailed": "Не удалось прочитать файл.",
+    "confirmClear": "Очистить все скриншоты и маски?",
+    "safeTag": "Безопасный размер",
+    "scaledTag": "Уменьшено (≤12 МП)",
+    "splitTag": "Разделится на {n} PNG",
+    "cropTop": "Срез сверху",
+    "cropBottom": "Срез снизу",
+    "moveUp": "Вверх",
+    "moveDown": "Вниз",
+    "removeImg": "Удалить",
+    "seamLabel": "Стык {a} → {b}",
+    "singleTopLabel": "Верх (#1)",
+    "singleBottomLabel": "Низ (#{n})",
+    "boxSelected": "Рамка #{i}",
+    "colorSlate": "Серый",
+    "colorInk": "Угольный",
+    "colorPaper": "Белый",
+    "colorPine": "Хвойный"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appTitle": "Sohbet Bulanıklaştır ve Birleştir",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Mevcut sürüm",
+    "pastHint": "Eski sürümü yeni sekmede açın veya HTML indirin.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tümünü göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Eski sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip tekrar deneyin.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle seçeneğine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünden Yükle veya Ana ekrana ekle seçin.",
+    "download": "Çevrimdışı HTML indir",
+    "browserUpdates": "Tarayıcı sayfa açıldığında güncellemeleri kontrol eder.",
+    "updates": "Yüklü uygulamada «Güncellemeleri kontrol et» kullanın.",
+    "downloadHelp": "Bu sürümü çevrimdışı HTML olarak kaydeder.",
+    "fixedVersion": "Kaydedilen HTML kendiliğinden güncellenmez.",
+    "author": "TaiOne, Tayvan gibi okunur. Umarım bu küçük araçlar Tayvan’ı sevdirir.",
+    "clear": "Tümünü temizle",
+    "checkUpdate": "Güncellemeleri kontrol et",
+    "checking": "Denetleniyor…",
+    "latest": "Güncel.",
+    "updated": "Güncelleme sonraki açılışta geçerli olur.",
+    "updateFailed": "Güncelleme başarısız.",
+    "emptyTitle": "Sohbet ekran görüntülerini gizle ve birleştir",
+    "emptyDesc": "1–6 görsel ekleyin. Avatar ve üst çubuğu topluca gizleyin, ek kutular çizin, birleşimleri ayarlayın ve yerel PNG alın.",
+    "importImages": "Görsel seç",
+    "loadSample": "Örnek yükle",
+    "localOnly": "%100 yerel · Yükleme yok · Güvenli PNG ölçekleme",
+    "modeScroll": "Kaydır",
+    "modeDraw": "Çiz",
+    "undo": "Geri al",
+    "addMore": "Ekle",
+    "deleteBox": "Sil",
+    "hintScroll": "Kontrol için kaydırın veya isim gizlemek için Çiz’e geçin.",
+    "hintDraw": "Kutu eklemek için sürükleyin, silmek için dokunun.",
+    "tabMask": "Gizle",
+    "tabSeam": "Ekler",
+    "tabExport": "Dışa aktar",
+    "batchTitle": "Toplu Gizleme",
+    "maskStyle": "Stil",
+    "styleMosaic": "Mozaik",
+    "styleSolid": "Düz renk",
+    "mosaicSize": "Blok boyutu",
+    "solidColor": "Renk",
+    "avatarWidth": "Sol avatar sütunu",
+    "headerHeight": "Üst ad çubuğu",
+    "headerAll": "Üst çubuğu tümüne uygula",
+    "manualMasks": "Manuel kutular",
+    "clearBoxes": "Kutuları sil",
+    "seamTitle": "Sıra ve Örtüşme",
+    "seamNote": "Tekrar eden kısımları kırpın. Kılavuz çizgiler PNG’ye çıkmaz.",
+    "showGuides": "Kılavuzları göster",
+    "resetCrops": "Kırpmaları sıfırla",
+    "exportTitle": "PNG Dışa Aktar",
+    "maxWidthLabel": "Maks. genişlik",
+    "outputMode": "Çıktı modu",
+    "outSingle": "Tek PNG",
+    "outSplit": "Böl",
+    "exportPng": "PNG İndir",
+    "copyPng": "Resmi kopyala",
+    "shareTool": "Aracı paylaş",
+    "unexpectedError": "Bir hata oluştu.",
+    "resetReload": "Sıfırla",
+    "moreApps": "TaiOne’ın diğer uygulamaları ↗",
+    "helpIntro": "1–6 sohbet görselini tamamen tarayıcıda düzenleyin.",
+    "helpBatch": "Kaydırıcılarla tüm görsellerdeki avatar ve başlıkları gizleyin.",
+    "helpManual": "İsimlerin veya hesapların üzerine kutu çizin.",
+    "helpSeams": "Ekler sekmesinde sıralayıp üst/alt kırpma yapın.",
+    "helpSafety": "iOS Safari çökmesini önlemek için 12 MP / 14.000 px sınırı uygulanır.",
+    "helpPrivacy": "Görseller asla yüklenmez veya saklanmaz.",
+    "toastLimit": "En fazla 6 görsel.",
+    "toastCopied": "Resim kopyalandı.",
+    "toastCopyUnsupported": "Kopyalama desteklenmiyor; PNG indirin.",
+    "toastExported": "PNG indirildi.",
+    "toastExportParts": "{n} PNG indirildi.",
+    "toastShared": "Bağlantı kopyalandı.",
+    "toastReset": "Temizlendi.",
+    "toastUndone": "Geri alındı.",
+    "toastSampleLoaded": "3 örnek yüklendi.",
+    "toastLoadFailed": "Bir görsel okunamadı.",
+    "confirmClear": "Tüm görseller ve kutular silinsin mi?",
+    "safeTag": "Güvenli boyut",
+    "scaledTag": "Güvenli ölçeklendi (≤12 MP)",
+    "splitTag": "{n} PNG’ye bölünecek",
+    "cropTop": "Üstten kırp",
+    "cropBottom": "Alttan kırp",
+    "moveUp": "Yukarı",
+    "moveDown": "Aşağı",
+    "removeImg": "Kaldır",
+    "seamLabel": "Ek {a} → {b}",
+    "singleTopLabel": "Üst (#1)",
+    "singleBottomLabel": "Alt (#{n})",
+    "boxSelected": "Kutu #{i}",
+    "colorSlate": "Gri",
+    "colorInk": "Kömür",
+    "colorPaper": "Kırık beyaz",
+    "colorPine": "Çam yeşili"
+  },
+  "ar": {
+    "name": "العربية",
+    "appTitle": "طمس ودمج المحادثات",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا في تبويب جديد أو نزّل ملف HTML.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض الكل",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة.",
+    "pastUnavailable": "تحقق من الاتصال ثم أعد الفتح.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "مساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari، انقر مشاركة ← إضافة إلى الشاشة الرئيسية.",
+    "installAndroid": "في Chrome، افتح ⋮ واختر التثبيت أو الإضافة للشاشة الرئيسية.",
+    "download": "تنزيل HTML دون إنترنت",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند فتح الصفحة.",
+    "updates": "في التطبيق المثبّت اضغط «التحقق من التحديثات».",
+    "downloadHelp": "يحفظ هذا الإصدار كملف HTML مستقل.",
+    "fixedVersion": "ملف HTML هذا لا يتحدث تلقائيًا.",
+    "author": "TaiOne يشبه نطق تايوان. أتمنى أن تعجبك هذه الأدوات.",
+    "clear": "مسح الكل",
+    "checkUpdate": "التحقق من التحديثات",
+    "checking": "جارٍ الفحص…",
+    "latest": "أحدث إصدار.",
+    "updated": "حُفظ التحديث للمرة القادمة.",
+    "updateFailed": "فشل التحديث.",
+    "emptyTitle": "طمس ودمج لقطات المحادثة",
+    "emptyDesc": "أضف 1 إلى 6 لقطات شاشة. اطمس الصور الشخصية والشريط العلوي دفعة واحدة، ارسم مربعات إضافية، اضبط التداخل وصدّر PNG محليًا.",
+    "importImages": "اختيار اللقطات",
+    "loadSample": "تجربة مثال",
+    "localOnly": "100% محلي · بلا رفع · تقليص آمن",
+    "modeScroll": "تمرير",
+    "modeDraw": "رسم قناع",
+    "undo": "تراجع",
+    "addMore": "إضافة",
+    "deleteBox": "إزالة",
+    "hintScroll": "مرّر للمراجعة أو اختر رسم قناع لإخفاء الأسماء.",
+    "hintDraw": "اسحب لإضافة قناع. انقر عليه لإزالته.",
+    "tabMask": "الطمس",
+    "tabSeam": "الفواصل",
+    "tabExport": "تصدير",
+    "batchTitle": "طمس جماعي",
+    "maskStyle": "النمط",
+    "styleMosaic": "فسيفساء",
+    "styleSolid": "لون مصمت",
+    "mosaicSize": "حجم المربع",
+    "solidColor": "اللون",
+    "avatarWidth": "عمود الصور اليسار",
+    "headerHeight": "ارتفاع الشريط العلوي",
+    "headerAll": "تطبيق الشريط العلوي على الكل",
+    "manualMasks": "أقنعة يدوية",
+    "clearBoxes": "مسح اليدوية",
+    "seamTitle": "الترتيب والفواصل",
+    "seamNote": "قصّ الأجزاء المكررة. الخطوط لا تظهر في PNG.",
+    "showGuides": "إظهار خطوط التوجيه",
+    "resetCrops": "إعادة ضبط القص",
+    "exportTitle": "تصدير PNG",
+    "maxWidthLabel": "أقصى عرض",
+    "outputMode": "وضع الإخراج",
+    "outSingle": "صورة واحدة",
+    "outSplit": "تقسيم",
+    "exportPng": "تنزيل PNG",
+    "copyPng": "نسخ الصورة",
+    "shareTool": "مشاركة الأداة",
+    "unexpectedError": "حدث خطأ غير متوقع.",
+    "resetReload": "إعادة ضبط",
+    "moreApps": "تطبيقات TaiOne الأخرى ↗",
+    "helpIntro": "حرّر 1 إلى 6 لقطات محادثة محليًا بالكامل.",
+    "helpBatch": "استخدم المنزلقات لطمس الصور والشريط العلوي للجميع.",
+    "helpManual": "ارسم مربعات فوق الأسماء أو الحسابات.",
+    "helpSeams": "اضبط الترتيب والقص في تبويب الفواصل.",
+    "helpSafety": "محدود بـ 12 ميجابكسل و14,000 بكسل لمنع تعطل Safari.",
+    "helpPrivacy": "لا تُرفع الصور أو تُخزّن أبدًا.",
+    "toastLimit": "الحد الأقصى 6 صور.",
+    "toastCopied": "تم نسخ الصورة.",
+    "toastCopyUnsupported": "النسخ غير مدعوم؛ نزّل PNG.",
+    "toastExported": "تم تنزيل PNG.",
+    "toastExportParts": "تم تصدير {n} ملفات PNG.",
+    "toastShared": "تم نسخ الرابط.",
+    "toastReset": "تم المسح.",
+    "toastUndone": "تم التراجع.",
+    "toastSampleLoaded": "تم تحميل 3 أمثلة.",
+    "toastLoadFailed": "تعذرت قراءة إحدى الصور.",
+    "confirmClear": "مسح جميع الصور والأقنعة؟",
+    "safeTag": "حجم آمن",
+    "scaledTag": "تم التقليص للأمان (≤12 MP)",
+    "splitTag": "سيُقسم إلى {n} PNG",
+    "cropTop": "قص الأعلى",
+    "cropBottom": "قص الأسفل",
+    "moveUp": "أعلى",
+    "moveDown": "أسفل",
+    "removeImg": "حذف",
+    "seamLabel": "فاصل {a} → {b}",
+    "singleTopLabel": "الأعلى (#1)",
+    "singleBottomLabel": "الأسفل (#{n})",
+    "boxSelected": "قناع #{i}",
+    "colorSlate": "رمادي",
+    "colorInk": "فحمي",
+    "colorPaper": "أبيض دافئ",
+    "colorPine": "أخضر داكن"
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appTitle": "चैट ब्लर और स्टिच",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "वर्तमान संस्करण",
+    "pastHint": "पुराना संस्करण नए टैब में खोलें या HTML डाउनलोड करें।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड",
+    "pastAll": "सभी देखें",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण नहीं।",
+    "pastUnavailable": "इंटरनेट जांचें और पुनः खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर → होम स्क्रीन पर जोड़ें।",
+    "installAndroid": "Chrome के ⋮ मेनू से इंस्टॉल या होम स्क्रीन पर जोड़ें।",
+    "download": "ऑफ़लाइन HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र खोलने पर अपडेट जांचता है।",
+    "updates": "इंस्टॉल ऐप में 'अपडेट जांचें और इंस्टॉल करें' दबाएँ।",
+    "downloadHelp": "इस संस्करण को ऑफ़लाइन HTML के रूप में सहेजता है।",
+    "fixedVersion": "यह HTML फ़ाइल अपने आप अपडेट नहीं होती।",
+    "author": "TaiOne का उच्चारण ताइवान जैसा है। आशा है ये उपकरण पसंद आएँगे।",
+    "clear": "सब साफ़ करें",
+    "checkUpdate": "अपडेट जांचें",
+    "checking": "जांच जारी…",
+    "latest": "नवीनतम है।",
+    "updated": "अपडेट सहेजा गया। अगली बार लागू होगा।",
+    "updateFailed": "अपडेट विफल।",
+    "emptyTitle": "चैट स्क्रीनशॉट छिपाएँ और जोड़ें",
+    "emptyDesc": "1–6 स्क्रीनशॉट चुनें। अवतार और ऊपर की पट्टी एक साथ धुंधली करें, बॉक्स बनाएँ, जोड़ मिलाएँ और PNG स्थानीय रूप से सेव करें।",
+    "importImages": "स्क्रीनशॉट चुनें",
+    "loadSample": "उदाहरण देखें",
+    "localOnly": "100% स्थानीय · कोई अपलोड नहीं · सुरक्षित PNG",
+    "modeScroll": "स्क्रॉल",
+    "modeDraw": "बॉक्स बनाएँ",
+    "undo": "पूर्ववत",
+    "addMore": "जोड़ें",
+    "deleteBox": "हटाएँ",
+    "hintScroll": "देखने के लिए स्क्रॉल करें या नाम छिपाने के लिए बॉक्स बनाएँ।",
+    "hintDraw": "मास्क बनाने हेतु खींचें। हटाने हेतु टैप करें।",
+    "tabMask": "मास्क",
+    "tabSeam": "जोड़",
+    "tabExport": "निर्यात",
+    "batchTitle": "बैच मास्क",
+    "maskStyle": "शैली",
+    "styleMosaic": "मोज़ेक",
+    "styleSolid": "ठोस रंग",
+    "mosaicSize": "ब्लॉक आकार",
+    "solidColor": "रंग",
+    "avatarWidth": "बायाँ अवतार कॉलम",
+    "headerHeight": "ऊपरी नाम पट्टी",
+    "headerAll": "सभी पर ऊपरी पट्टी लागू करें",
+    "manualMasks": "मैन्युअल बॉक्स",
+    "clearBoxes": "मैन्युअल हटाएँ",
+    "seamTitle": "क्रम और ओवरलैप",
+    "seamNote": "दोहरा भाग काटें। डॉटेड लाइन PNG में नहीं आएँगी।",
+    "showGuides": "गाइड लाइन दिखाएँ",
+    "resetCrops": "क्रॉप रीसेट",
+    "exportTitle": "PNG निर्यात",
+    "maxWidthLabel": "अधिकतम चौड़ाई",
+    "outputMode": "आउटपुट मोड",
+    "outSingle": "एक PNG",
+    "outSplit": "विभाजित करें",
+    "exportPng": "PNG डाउनलोड करें",
+    "copyPng": "इमेज कॉपी करें",
+    "shareTool": "टूल शेयर करें",
+    "unexpectedError": "कोई त्रुटि हुई।",
+    "resetReload": "रीसेट करें",
+    "moreApps": "TaiOne के अन्य ऐप ↗",
+    "helpIntro": "1–6 चैट स्क्रीनशॉट केवल ब्राउज़र में संपादित करें।",
+    "helpBatch": "स्लाइडर से सभी चित्रों पर अवतार और शीर्षक छिपाएँ।",
+    "helpManual": "नामों या नंबरों पर बॉक्स खींचकर ढकें।",
+    "helpSeams": "जोड़ टैब में क्रम और कटिंग सेट करें।",
+    "helpSafety": "iOS Safari क्रैश से बचने हेतु 12 MP / 14,000 px सीमा।",
+    "helpPrivacy": "छवियाँ कभी अपलोड नहीं होतीं।",
+    "toastLimit": "अधिकतम 6 चित्र।",
+    "toastCopied": "इमेज कॉपी हो गई।",
+    "toastCopyUnsupported": "कॉपी समर्थित नहीं; PNG डाउनलोड करें।",
+    "toastExported": "PNG डाउनलोड हुआ।",
+    "toastExportParts": "{n} PNG सहेजे गए।",
+    "toastShared": "लिंक कॉपी हुआ।",
+    "toastReset": "साफ़ किया गया।",
+    "toastUndone": "पूर्ववत किया गया।",
+    "toastSampleLoaded": "3 उदाहरण लोड हुए।",
+    "toastLoadFailed": "एक चित्र पढ़ा नहीं जा सका।",
+    "confirmClear": "सभी चित्र और मास्क हटाएँ?",
+    "safeTag": "सुरक्षित आकार",
+    "scaledTag": "सुरक्षित रूप से छोटा (≤12 MP)",
+    "splitTag": "{n} PNG में विभाजित",
+    "cropTop": "ऊपर से काटें",
+    "cropBottom": "नीचे से काटें",
+    "moveUp": "ऊपर",
+    "moveDown": "नीचे",
+    "removeImg": "हटाएँ",
+    "seamLabel": "जोड़ {a} → {b}",
+    "singleTopLabel": "ऊपर (#1)",
+    "singleBottomLabel": "नीचे (#{n})",
+    "boxSelected": "मास्क #{i}",
+    "colorSlate": "स्लेट",
+    "colorInk": "चारकोल",
+    "colorPaper": "सफ़ेद",
+    "colorPine": "गहरा हरा"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appTitle": "চ্যাট ব্লার ও জোড়া",
+    "pastTitle": "সংস্করণ ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "পুরানো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ডাউনলোড করুন।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "পুরানো সংস্করণ নেই।",
+    "pastUnavailable": "সংযোগ পরীক্ষা করে আবার খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সাহায্য",
+    "close": "বন্ধ",
+    "installApple": "Safari-তে Share → Add to Home Screen চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু থেকে Install বা Add to Home screen বাছুন।",
+    "download": "অফলাইন HTML ডাউনলোড",
+    "browserUpdates": "পেজ খুললেই ব্রাউজার আপডেট যাচাই করে।",
+    "updates": "ইনস্টল অ্যাপে «আপডেট যাচাই করুন» চাপুন।",
+    "downloadHelp": "এই সংস্করণ অফলাইন HTML হিসেবে রাখে।",
+    "fixedVersion": "এই HTML ফাইল নিজে আপডেট হয় না।",
+    "author": "TaiOne উচ্চারণ তাইওয়ানের মতো। আশা করি টুলটি ভালো লাগবে।",
+    "clear": "সব মুছুন",
+    "checkUpdate": "আপডেট যাচাই করুন",
+    "checking": "যাচাই হচ্ছে…",
+    "latest": "সর্বশেষ সংস্করণ।",
+    "updated": "আপডেট সংরক্ষিত হয়েছে।",
+    "updateFailed": "আপডেট ব্যর্থ।",
+    "emptyTitle": "চ্যাট স্ক্রিনশট ঝাপসা ও জোড়া লাগান",
+    "emptyDesc": "১–৬টি স্ক্রিনশট নিন। অ্যাভাটার ও উপরের বার একসাথে ঢাকুন, অতিরিক্ত বক্স আঁকুন, জোড়া মিলিয়ে লোকালি PNG সেভ করুন।",
+    "importImages": "ছবি বাছুন",
+    "loadSample": "নমুনা দেখুন",
+    "localOnly": "১০০% লোকাল · আপলোড নেই · নিরাপদ PNG",
+    "modeScroll": "স্ক্রল",
+    "modeDraw": "বক্স আঁকুন",
+    "undo": "আগের অবস্থায়",
+    "addMore": "যোগ",
+    "deleteBox": "মুছুন",
+    "hintScroll": "দেখতে স্ক্রল করুন বা নাম ঢাকতে বক্স আঁকুন।",
+    "hintDraw": "টেনে মাস্ক আঁকুন। মুছতে ট্যাপ করুন।",
+    "tabMask": "মাস্ক",
+    "tabSeam": "জোড়া",
+    "tabExport": "রপ্তানি",
+    "batchTitle": "ব্যাচ মাস্ক",
+    "maskStyle": "ধরন",
+    "styleMosaic": "মোজাইক",
+    "styleSolid": "এক রঙ",
+    "mosaicSize": "ব্লকের আকার",
+    "solidColor": "রঙ",
+    "avatarWidth": "বাম অ্যাভাটার কলাম",
+    "headerHeight": "উপরের নাম বার",
+    "headerAll": "সব ছবিতে উপরের বার ঢাকুন",
+    "manualMasks": "হাতে আঁকা মাস্ক",
+    "clearBoxes": "সব হাতে আঁকা মুছুন",
+    "seamTitle": "ক্রম ও ওভারল্যাপ",
+    "seamNote": "পুনরাবৃত্ত অংশ কাটুন। ড্যাশ লাইন PNG-তে থাকে না।",
+    "showGuides": "গাইড লাইন দেখান",
+    "resetCrops": "কাটা রিসেট",
+    "exportTitle": "PNG রপ্তানি",
+    "maxWidthLabel": "সর্বোচ্চ প্রস্থ",
+    "outputMode": "আউটপুট মোড",
+    "outSingle": "একটি PNG",
+    "outSplit": "ভাগ করুন",
+    "exportPng": "PNG ডাউনলোড",
+    "copyPng": "ছবি কপি করুন",
+    "shareTool": "শেয়ার করুন",
+    "unexpectedError": "একটি ত্রুটি ঘটেছে।",
+    "resetReload": "রিসেট করুন",
+    "moreApps": "TaiOne-এর আরও অ্যাপ ↗",
+    "helpIntro": "১–৬টি চ্যাট স্ক্রিনশট সম্পূর্ণ ব্রাউজারেই সম্পাদনা করুন।",
+    "helpBatch": "স্লাইডার দিয়ে একসাথে অ্যাভাটার ও হেডার ঢাকুন।",
+    "helpManual": "নাম বা নম্বরের উপর টেনে ঢেকে দিন।",
+    "helpSeams": "জোড়া ট্যাবে ক্রম ও কাটা ঠিক করুন।",
+    "helpSafety": "iOS Safari ক্র্যাশ এড়াতে ১২ MP / ১৪,০০০ px সীমা।",
+    "helpPrivacy": "কোনো ছবি আপলোড হয় না।",
+    "toastLimit": "সর্বোচ্চ ৬টি ছবি।",
+    "toastCopied": "ছবি কপি হয়েছে।",
+    "toastCopyUnsupported": "কপি সমর্থিত নয়; PNG ডাউনলোড করুন।",
+    "toastExported": "PNG ডাউনলোড হয়েছে।",
+    "toastExportParts": "{n}টি PNG সেভ হয়েছে।",
+    "toastShared": "লিংক কপি হয়েছে।",
+    "toastReset": "পরিষ্কার করা হয়েছে।",
+    "toastUndone": "আগের অবস্থায় ফিরেছে।",
+    "toastSampleLoaded": "৩টি নমুনা লোড হয়েছে।",
+    "toastLoadFailed": "ছবি পড়া যায়নি।",
+    "confirmClear": "সব ছবি ও মাস্ক মুছবেন?",
+    "safeTag": "নিরাপদ আকার",
+    "scaledTag": "নিরাপদভাবে ছোট (≤12 MP)",
+    "splitTag": "{n}টি PNG হবে",
+    "cropTop": "উপর থেকে কাটুন",
+    "cropBottom": "নিচ থেকে কাটুন",
+    "moveUp": "উপরে",
+    "moveDown": "নিচে",
+    "removeImg": "মুছুন",
+    "seamLabel": "জোড়া {a} → {b}",
+    "singleTopLabel": "উপর (#1)",
+    "singleBottomLabel": "নিচ (#{n})",
+    "boxSelected": "মাস্ক #{i}",
+    "colorSlate": "স্লেট",
+    "colorInk": "চারকোল",
+    "colorPaper": "সাদা",
+    "colorPine": "গাঢ় সবুজ"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appTitle": "Blur & Gabung Chat",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru atau unduh HTML-nya.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa internet lalu buka lagi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama.",
+    "installAndroid": "Di Chrome, buka ⋮ → Instal atau Tambahkan ke layar utama.",
+    "download": "Unduh HTML offline",
+    "browserUpdates": "Browser memeriksa pembaruan saat halaman dibuka.",
+    "updates": "Di aplikasi terinstal, ketuk «Periksa pembaruan».",
+    "downloadHelp": "Menyimpan versi ini sebagai HTML offline.",
+    "fixedVersion": "File HTML ini tidak memperbarui otomatis.",
+    "author": "TaiOne terdengar seperti Taiwan. Semoga alat kecil ini bermanfaat.",
+    "clear": "Hapus semua",
+    "checkUpdate": "Periksa pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Sudah terbaru.",
+    "updated": "Pembaruan disimpan untuk dibuka nanti.",
+    "updateFailed": "Pembaruan gagal.",
+    "emptyTitle": "Sensor & gabung tangkapan chat",
+    "emptyDesc": "Impor 1–6 tangkapan layar. Sensor avatar & bilah atas sekaligus, gambar kotak ekstra, rapikan sambungan, dan ekspor PNG secara lokal.",
+    "importImages": "Pilih tangkapan",
+    "loadSample": "Coba contoh",
+    "localOnly": "100% lokal · Tanpa unggah · Skala aman PNG",
+    "modeScroll": "Gulir",
+    "modeDraw": "Gambar",
+    "undo": "Urungkan",
+    "addMore": "Tambah",
+    "deleteBox": "Hapus",
+    "hintScroll": "Gulir untuk memeriksa, atau pilih Gambar untuk menutup nama.",
+    "hintDraw": "Seret untuk menambah kotak sensor. Ketuk untuk menghapus.",
+    "tabMask": "Sensor",
+    "tabSeam": "Sambungan",
+    "tabExport": "Ekspor",
+    "batchTitle": "Sensor Massal",
+    "maskStyle": "Gaya",
+    "styleMosaic": "Mosaik",
+    "styleSolid": "Warna solid",
+    "mosaicSize": "Ukuran blok",
+    "solidColor": "Warna",
+    "avatarWidth": "Kolom avatar kiri",
+    "headerHeight": "Bilah nama atas",
+    "headerAll": "Terapkan bilah atas ke semua",
+    "manualMasks": "Kotak manual",
+    "clearBoxes": "Hapus kotak",
+    "seamTitle": "Urutan & Potong Tumpang Tindih",
+    "seamNote": "Potong bagian ganda. Garis bantu tidak ikut di PNG.",
+    "showGuides": "Tampilkan garis bantu",
+    "resetCrops": "Reset potongan",
+    "exportTitle": "Ekspor PNG",
+    "maxWidthLabel": "Lebar maks.",
+    "outputMode": "Mode ekspor",
+    "outSingle": "Satu PNG",
+    "outSplit": "Pisahkan",
+    "exportPng": "Unduh PNG",
+    "copyPng": "Salin gambar",
+    "shareTool": "Bagikan alat",
+    "unexpectedError": "Terjadi kesalahan.",
+    "resetReload": "Reset",
+    "moreApps": "Aplikasi lain dari TaiOne ↗",
+    "helpIntro": "Edit 1–6 tangkapan chat sepenuhnya di perangkat Anda.",
+    "helpBatch": "Gunakan penggeser untuk menutup avatar dan tajuk sekaligus.",
+    "helpManual": "Tarik kotak di atas nama atau nomor.",
+    "helpSeams": "Atur urutan dan potongan di tab Sambungan.",
+    "helpSafety": "Batas 12 MP / 14.000 px mencegah crash iOS Safari.",
+    "helpPrivacy": "Gambar tidak pernah diunggah atau disimpan.",
+    "toastLimit": "Maksimal 6 tangkapan.",
+    "toastCopied": "Gambar disalin.",
+    "toastCopyUnsupported": "Salin tidak didukung; unduh PNG.",
+    "toastExported": "PNG diunduh.",
+    "toastExportParts": "{n} PNG diekspor.",
+    "toastShared": "Tautan disalin.",
+    "toastReset": "Dibersihkan.",
+    "toastUndone": "Dibatalkan.",
+    "toastSampleLoaded": "3 contoh dimuat.",
+    "toastLoadFailed": "Sebagian gambar gagal dibaca.",
+    "confirmClear": "Hapus semua gambar dan kotak?",
+    "safeTag": "Ukuran aman",
+    "scaledTag": "Diskalakan aman (≤12 MP)",
+    "splitTag": "Dipecah jadi {n} PNG",
+    "cropTop": "Potong atas",
+    "cropBottom": "Potong bawah",
+    "moveUp": "Naik",
+    "moveDown": "Turun",
+    "removeImg": "Hapus",
+    "seamLabel": "Sambungan {a} → {b}",
+    "singleTopLabel": "Atas (#1)",
+    "singleBottomLabel": "Bawah (#{n})",
+    "boxSelected": "Kotak #{i}",
+    "colorSlate": "Abu",
+    "colorInk": "Arang",
+    "colorPaper": "Putih hangat",
+    "colorPine": "Hijau pinus"
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appTitle": "Che mờ & ghép ảnh chat",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cũ ở tab mới hoặc tải HTML.",
+    "openPast": "Mở",
+    "savePast": "Tải",
+    "pastAll": "Hiện tất cả",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Không có bản cũ.",
+    "pastUnavailable": "Kiểm tra mạng và thử lại.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Trợ giúp",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính.",
+    "installAndroid": "Trong Chrome, mở ⋮ → Cài đặt hoặc Thêm vào màn hình chính.",
+    "download": "Tải HTML ngoại tuyến",
+    "browserUpdates": "Trình duyệt tự kiểm tra cập nhật khi mở trang.",
+    "updates": "Trong ứng dụng đã cài, chọn «Kiểm tra cập nhật».",
+    "downloadHelp": "Lưu phiên bản này thành tệp HTML ngoại tuyến.",
+    "fixedVersion": "Tệp HTML này không tự cập nhật.",
+    "author": "TaiOne nghe giống Đài Loan. Mong công cụ nhỏ này hữu ích với bạn.",
+    "clear": "Xóa hết",
+    "checkUpdate": "Kiểm tra cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Đã mới nhất.",
+    "updated": "Đã lưu bản cập nhật cho lần mở sau.",
+    "updateFailed": "Cập nhật thất bại.",
+    "emptyTitle": "Che thông tin & ghép ảnh chat",
+    "emptyDesc": "Chọn 1–6 ảnh chụp chat. Che hàng loạt ảnh đại diện và thanh tên, vẽ ô che thêm, căn chỗ nối và xuất PNG cục bộ.",
+    "importImages": "Chọn ảnh",
+    "loadSample": "Xem mẫu",
+    "localOnly": "100% cục bộ · Không tải lên · Thu nhỏ PNG an toàn",
+    "modeScroll": "Cuộn",
+    "modeDraw": "Vẽ ô che",
+    "undo": "Hoàn tác",
+    "addMore": "Thêm",
+    "deleteBox": "Xóa",
+    "hintScroll": "Cuộn để xem hoặc chuyển sang Vẽ ô che để ẩn tên.",
+    "hintDraw": "Kéo để thêm ô che. Chạm vào ô để xóa.",
+    "tabMask": "Che mờ",
+    "tabSeam": "Mối nối",
+    "tabExport": "Xuất",
+    "batchTitle": "Che hàng loạt",
+    "maskStyle": "Kiểu che",
+    "styleMosaic": "Khảm pixel",
+    "styleSolid": "Màu đặc",
+    "mosaicSize": "Cỡ ô vuông",
+    "solidColor": "Màu sắc",
+    "avatarWidth": "Cột avatar trái",
+    "headerHeight": "Thanh tên trên",
+    "headerAll": "Áp dụng thanh trên cho tất cả",
+    "manualMasks": "Ô che thủ công",
+    "clearBoxes": "Xóa ô thủ công",
+    "seamTitle": "Thứ tự & Cắt chồng lấp",
+    "seamNote": "Cắt phần trùng lặp. Đường nét đứt không có trong PNG.",
+    "showGuides": "Hiện đường nối",
+    "resetCrops": "Đặt lại cắt",
+    "exportTitle": "Xuất PNG",
+    "maxWidthLabel": "Chiều rộng tối đa",
+    "outputMode": "Chế độ xuất",
+    "outSingle": "Một PNG",
+    "outSplit": "Tách phần",
+    "exportPng": "Tải PNG",
+    "copyPng": "Sao chép ảnh",
+    "shareTool": "Chia sẻ công cụ",
+    "unexpectedError": "Đã xảy ra lỗi.",
+    "resetReload": "Đặt lại",
+    "moreApps": "Ứng dụng khác của TaiOne ↗",
+    "helpIntro": "Chỉnh sửa 1–6 ảnh chat hoàn toàn trên thiết bị.",
+    "helpBatch": "Dùng thanh trượt để che avatar và tiêu đề hàng loạt.",
+    "helpManual": "Kéo vẽ ô che tên hoặc tài khoản.",
+    "helpSeams": "Sắp xếp và cắt mép tại thẻ Mối nối.",
+    "helpSafety": "Giới hạn 12 MP / 14.000 px tránh lỗi iOS Safari.",
+    "helpPrivacy": "Ảnh không bao giờ được tải lên hay lưu lại.",
+    "toastLimit": "Tối đa 6 ảnh.",
+    "toastCopied": "Đã sao chép ảnh.",
+    "toastCopyUnsupported": "Không hỗ trợ sao chép; hãy tải PNG.",
+    "toastExported": "Đã tải PNG.",
+    "toastExportParts": "Đã xuất {n} ảnh PNG.",
+    "toastShared": "Đã sao chép liên kết.",
+    "toastReset": "Đã xóa sạch.",
+    "toastUndone": "Đã hoàn tác.",
+    "toastSampleLoaded": "Đã tải 3 ảnh mẫu.",
+    "toastLoadFailed": "Không đọc được một số ảnh.",
+    "confirmClear": "Xóa toàn bộ ảnh và ô che?",
+    "safeTag": "Cỡ an toàn",
+    "scaledTag": "Tự thu nhỏ an toàn (≤12 MP)",
+    "splitTag": "Tách thành {n} PNG",
+    "cropTop": "Cắt trên",
+    "cropBottom": "Cắt dưới",
+    "moveUp": "Lên",
+    "moveDown": "Xuống",
+    "removeImg": "Xóa",
+    "seamLabel": "Nối {a} → {b}",
+    "singleTopLabel": "Trên (#1)",
+    "singleBottomLabel": "Dưới (#{n})",
+    "boxSelected": "Ô #{i}",
+    "colorSlate": "Xám",
+    "colorInk": "Than",
+    "colorPaper": "Trắng ấm",
+    "colorPine": "Xanh thông"
+  },
+  "th": {
+    "name": "ไทย",
+    "appTitle": "เบลอและต่อภาพแชท",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าในแท็บใหม่หรือดาวน์โหลด HTML",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทั้งหมด",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันก่อนหน้า",
+    "pastUnavailable": "ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะ แชร์ → เพิ่มไปยังหน้าจอโฮม",
+    "installAndroid": "ใน Chrome เปิด ⋮ → ติดตั้ง หรือ เพิ่มลงในหน้าจอหลัก",
+    "download": "ดาวน์โหลด HTML ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์ตรวจหาอัปเดตเมื่อเปิดหน้า",
+    "updates": "ในแอปที่ติดตั้ง กด «ตรวจสอบอัปเดต»",
+    "downloadHelp": "บันทึกเวอร์ชันนี้เป็นไฟล์ HTML ออฟไลน์",
+    "fixedVersion": "ไฟล์ HTML นี้ไม่อัปเดตอัตโนมัติ",
+    "author": "TaiOne ออกเสียงคล้ายไต้หวัน หวังว่าจะชอบเครื่องมือนี้",
+    "clear": "ล้างทั้งหมด",
+    "checkUpdate": "ตรวจสอบอัปเดต",
+    "checking": "กำลังตรวจ…",
+    "latest": "เป็นเวอร์ชันล่าสุดแล้ว",
+    "updated": "บันทึกอัปเดตแล้ว จะใช้ครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ",
+    "emptyTitle": "ปิดบังและต่อภาพแชทให้ยาวต่อเนื่อง",
+    "emptyDesc": "นำเข้า 1–6 ภาพ ปิดรูปโปรไฟล์และแถบชื่อพร้อมกัน วาดกรอบเพิ่ม ปรับรอยต่อ และบันทึก PNG ในเครื่อง",
+    "importImages": "เลือกภาพ",
+    "loadSample": "ลองภาพตัวอย่าง",
+    "localOnly": "ทำงานในเครื่อง 100% · ไม่อัปโหลด · ลดขนาด PNG ปลอดภัย",
+    "modeScroll": "เลื่อน",
+    "modeDraw": "วาดกรอบ",
+    "undo": "ย้อนกลับ",
+    "addMore": "เพิ่ม",
+    "deleteBox": "ลบ",
+    "hintScroll": "เลื่อนเพื่อตรวจดู หรือเลือกวาดกรอบเพื่อปิดชื่อ",
+    "hintDraw": "ลากเพื่อเพิ่มกรอบ แตะกรอบเพื่อลบ",
+    "tabMask": "ปิดบัง",
+    "tabSeam": "รอยต่อ",
+    "tabExport": "ส่งออก",
+    "batchTitle": "ปิดบังแบบกลุ่ม",
+    "maskStyle": "รูปแบบ",
+    "styleMosaic": "โมเสก",
+    "styleSolid": "สีทึบ",
+    "mosaicSize": "ขนาดบล็อก",
+    "solidColor": "สี",
+    "avatarWidth": "คอลัมน์รูปซ้าย",
+    "headerHeight": "แถบชื่อด้านบน",
+    "headerAll": "ปิดแถบบนทุกภาพ",
+    "manualMasks": "กรอบวาดเอง",
+    "clearBoxes": "ล้างกรอบเอง",
+    "seamTitle": "ลำดับและตัดส่วนซ้อน",
+    "seamNote": "ตัดส่วนที่ซ้ำออก เส้นประจะไม่ติดใน PNG",
+    "showGuides": "แสดงเส้นรอยต่อ",
+    "resetCrops": "รีเซ็ตการตัด",
+    "exportTitle": "ส่งออก PNG",
+    "maxWidthLabel": "ความกว้างสูงสุด",
+    "outputMode": "โหมดส่งออก",
+    "outSingle": "PNG เดียว",
+    "outSplit": "แบ่งไฟล์",
+    "exportPng": "ดาวน์โหลด PNG",
+    "copyPng": "คัดลอกภาพ",
+    "shareTool": "แชร์เครื่องมือ",
+    "unexpectedError": "เกิดข้อผิดพลาด",
+    "resetReload": "รีเซ็ต",
+    "moreApps": "แอปอื่นของ TaiOne ↗",
+    "helpIntro": "แก้ไขภาพแชท 1–6 ภาพในเบราว์เซอร์เท่านั้น",
+    "helpBatch": "ใช้แถบเลื่อนปิดโปรไฟล์และแถบบนทุกภาพพร้อมกัน",
+    "helpManual": "ลากกรอบปิดชื่อหรือบัญชี",
+    "helpSeams": "จัดลำดับและตัดขอบในแท็บรอยต่อ",
+    "helpSafety": "จำกัด 12 MP / 14,000 px ป้องกัน iOS Safari ค้าง",
+    "helpPrivacy": "ไม่อัปโหลดหรือเก็บภาพไว้ในเบราว์เซอร์",
+    "toastLimit": "สูงสุด 6 ภาพ",
+    "toastCopied": "คัดลอกภาพแล้ว",
+    "toastCopyUnsupported": "คัดลอกไม่รองรับ กรุณาดาวน์โหลด PNG",
+    "toastExported": "ดาวน์โหลด PNG แล้ว",
+    "toastExportParts": "ส่งออก {n} ไฟล์ PNG",
+    "toastShared": "คัดลอกลิงก์แล้ว",
+    "toastReset": "ล้างแล้ว",
+    "toastUndone": "ย้อนกลับแล้ว",
+    "toastSampleLoaded": "โหลดตัวอย่าง 3 ภาพแล้ว",
+    "toastLoadFailed": "อ่านไฟล์ภาพบางไฟล์ไม่ได้",
+    "confirmClear": "ล้างภาพและกรอบทั้งหมดไหม?",
+    "safeTag": "ขนาดปลอดภัย",
+    "scaledTag": "ลดขนาดเพื่อความปลอดภัย (≤12 MP)",
+    "splitTag": "แบ่งเป็น {n} PNG",
+    "cropTop": "ตัดบน",
+    "cropBottom": "ตัดล่าง",
+    "moveUp": "ขึ้น",
+    "moveDown": "ลง",
+    "removeImg": "ลบ",
+    "seamLabel": "รอยต่อ {a} → {b}",
+    "singleTopLabel": "บน (#1)",
+    "singleBottomLabel": "ล่าง (#{n})",
+    "boxSelected": "กรอบ #{i}",
+    "colorSlate": "เทา",
+    "colorInk": "ถ่าน",
+    "colorPaper": "ขาวนวล",
+    "colorPine": "เขียวสน"
+  }
+};
+
+function matchLanguage(value) {
+  if (!value) return null;
+  const tag = String(value).trim().replace(/_/g, '-');
+  if (!tag) return null;
+  const lower = tag.toLowerCase();
+  if (lower.startsWith('zh-hant') || lower === 'zh-tw' || lower === 'zh-hk' || lower === 'zh-mo') return 'zh-TW';
+  if (lower.startsWith('zh-hans') || lower === 'zh-cn' || lower === 'zh-sg' || lower === 'zh') return 'zh-CN';
+  const base = lower.split('-')[0];
+  return Object.prototype.hasOwnProperty.call(messages, base) ? base : null;
+}
+
+function detectLanguage(languages, fallback) {
+  const first = Array.isArray(languages) && languages.length ? languages[0] : fallback;
+  return matchLanguage(first) || 'en';
+}
+
+if (typeof module === 'object' && module.exports) {
+  module.exports = { messages, matchLanguage, detectLanguage };
+}
+</script>
+<script>
+'use strict';
+
+// --- Constants & Safety Limits ---
+const MAX_IMAGES = 6;
+const IMPORT_MAX_WIDTH = 1440;
+const MAX_EXPORT_PIXELS = 12000000; // Well below iOS Safari's ~16.7 MP canvas limit
+const MAX_EXPORT_HEIGHT = 14000;    // Safe height below browser 16384 px limits
+const MAX_UNDO = 30;
+const SCHEMA_VERSION = 1;
+const LANG_KEY = 'chat-blur.language';
+const PREF_KEY = 'chat-blur.prefs';
+const PUBLIC_URL = 'https://peterkuo.github.io/chat-blur/';
+
+const DEFAULT_PREFS = {
+  schemaVersion: SCHEMA_VERSION,
+  maskStyle: 'mosaic',
+  mosaicSize: 14,
+  solidColor: '#5e6460',
+  avatarPct: 0,
+  headerPct: 0,
+  headerAll: true,
+  maxWidth: 1080,
+  exportMode: 'single',
+  showGuides: true
+};
+
+const el = id => document.getElementById(id);
+const dialog = el('helpDialog');
+const language = el('language');
+const fileInput = el('fileInput');
+const canvas = el('editorCanvas');
+const ctx = canvas.getContext('2d');
+
+// --- Language setup ---
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem(LANG_KEY)); } catch {}
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function t(key, vars) {
+  const dict = messages[currentLang()] || messages.en;
+  let str = dict[key] !== undefined ? dict[key] : (messages.en[key] || key);
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replaceAll('{' + k + '}', String(v));
+    }
+  }
+  return str;
+}
+
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) {
+  language.add(new Option(text.name, code));
+}
+
+// --- Safe Local Preferences ---
+function clamp(num, min, max, fallback) {
+  const n = Number(num);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREF_KEY);
+    if (!raw) return { ...DEFAULT_PREFS };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_PREFS };
+    const validColors = ['#5e6460', '#252b27', '#e9e7e0', '#2f5243'];
+    const validWidths = [720, 1080, 1440];
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      maskStyle: parsed.maskStyle === 'solid' ? 'solid' : 'mosaic',
+      mosaicSize: Math.round(clamp(parsed.mosaicSize, 6, 32, DEFAULT_PREFS.mosaicSize)),
+      solidColor: validColors.includes(parsed.solidColor) ? parsed.solidColor : DEFAULT_PREFS.solidColor,
+      avatarPct: Math.round(clamp(parsed.avatarPct, 0, 28, 0) * 2) / 2,
+      headerPct: Math.round(clamp(parsed.headerPct, 0, 22, 0) * 2) / 2,
+      headerAll: typeof parsed.headerAll === 'boolean' ? parsed.headerAll : true,
+      maxWidth: validWidths.includes(Number(parsed.maxWidth)) ? Number(parsed.maxWidth) : 1080,
+      exportMode: parsed.exportMode === 'split' ? 'split' : 'single',
+      showGuides: typeof parsed.showGuides === 'boolean' ? parsed.showGuides : true
+    };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
+}
+
+function savePrefs() {
+  try {
+    localStorage.setItem(PREF_KEY, JSON.stringify({ ...state.prefs, schemaVersion: SCHEMA_VERSION }));
+  } catch {}
+}
+
+// --- Application State (images strictly in memory, never in storage) ---
+let nextImgId = 1;
+const state = {
+  prefs: loadPrefs(),
+  images: [], // [{ id, name, w, h, canvas, thumbUrl, cropTop, cropBottom, boxes: [{x,y,w,h}] }]
+  toolMode: 'scroll', // 'scroll' | 'draw'
+  selectedBox: null,  // { imgIdx, boxIdx }
+  draftBox: null,     // { imgIdx, x, y, w, h }
+  undoStack: [],
+  layout: [],         // [{ imgIdx, y, h, scale, cropTopPx, cropBottomPx }]
+  previewScale: 1
+};
+
+function hasActiveWork() {
+  return state.images.length > 0;
+}
+
+// --- Undo Helpers ---
+function snapshotState() {
+  return {
+    prefs: { ...state.prefs },
+    images: state.images.map(img => ({
+      ref: img,
+      cropTop: img.cropTop,
+      cropBottom: img.cropBottom,
+      boxes: img.boxes.map(b => ({ ...b }))
+    }))
+  };
+}
+
+function pushUndo() {
+  state.undoStack.push(snapshotState());
+  if (state.undoStack.length > MAX_UNDO) state.undoStack.shift();
+  el('undoBtn').disabled = false;
+}
+
+function undo() {
+  const prev = state.undoStack.pop();
+  if (!prev) return;
+  state.prefs = { ...DEFAULT_PREFS, ...prev.prefs };
+  state.images = prev.images.map(entry => {
+    entry.ref.cropTop = entry.cropTop;
+    entry.ref.cropBottom = entry.cropBottom;
+    entry.ref.boxes = entry.boxes.map(b => ({ ...b }));
+    return entry.ref;
+  });
+  state.selectedBox = null;
+  savePrefs();
+  syncControlsFromState();
+  renderAll();
+  el('undoBtn').disabled = state.undoStack.length === 0;
+  showToast(t('toastUndone'));
+}
+
+// --- Toast ---
+let toastTimer = null;
+function showToast(msg) {
+  const node = el('toast');
+  node.textContent = msg;
+  node.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.hidden = true; }, 1900);
+}
+
+// --- Translation ---
+function translate() {
+  const code = currentLang();
+  const dict = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.title = dict.appTitle;
+  el('appTitle').textContent = dict.appTitle;
+  el('version').textContent = RELEASE + ' · Beta';
+  language.options[0].textContent = dict.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) {
+    const node = el(id);
+    if (node) node.setAttribute('aria-label', dict[id]);
+  }
+  el('colorSlate').setAttribute('aria-label', dict.colorSlate);
+  el('colorInk').setAttribute('aria-label', dict.colorInk);
+  el('colorPaper').setAttribute('aria-label', dict.colorPaper);
+  el('colorPine').setAttribute('aria-label', dict.colorPine);
+
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (dict[key] !== undefined) node.textContent = dict[key];
+  }
+  updateHint();
+  updateBoxBar();
+  renderLists();
+  updateExportMeta();
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem(LANG_KEY, choice);
+    else localStorage.removeItem(LANG_KEY);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+// --- Geometry & Safe Export Plan ---
+function computeExportPlan() {
+  const empty = { outW: 0, totalH: 0, totalMP: 0, scaled: false, scaleFactor: 1, slices: [], parts: 0 };
+  if (!state.images.length) return empty;
+
+  const baseW = Math.min(state.prefs.maxWidth, Math.max(...state.images.map(i => i.w)));
+  const rawSegments = state.images.map((img, idx) => {
+    const scale = baseW / img.w;
+    const scaledH = Math.max(1, Math.round(img.h * scale));
+    const cropTopPx = Math.round(scaledH * (img.cropTop / 100));
+    const cropBottomPx = Math.round(scaledH * (img.cropBottom / 100));
+    const visH = Math.max(24, scaledH - cropTopPx - cropBottomPx);
+    return { imgIdx: idx, img, w: baseW, scaledH, cropTopPx, cropBottomPx, visH };
+  });
+
+  const rawTotalH = rawSegments.reduce((sum, s) => sum + s.visH, 0);
+
+  if (state.prefs.exportMode === 'split') {
+    const maxSliceH = Math.max(200, Math.min(MAX_EXPORT_HEIGHT, Math.floor(MAX_EXPORT_PIXELS / baseW)));
+    const slices = [];
+    let current = [];
+    let curH = 0;
+
+    for (const seg of rawSegments) {
+      let consumed = 0;
+      while (consumed < seg.visH) {
+        const remaining = seg.visH - consumed;
+        const space = maxSliceH - curH;
+        if (space <= 0) {
+          slices.push({ h: curH, items: current });
+          current = [];
+          curH = 0;
+          continue;
+        }
+        const take = Math.min(remaining, space);
+        current.push({
+          imgIdx: seg.imgIdx,
+          img: seg.img,
+          w: baseW,
+          scaledH: seg.scaledH,
+          cropTopPx: seg.cropTopPx,
+          sliceOffsetInVis: consumed,
+          takeH: take,
+          destY: curH
+        });
+        curH += take;
+        consumed += take;
+      }
+    }
+    if (current.length) slices.push({ h: curH, items: current });
+    return {
+      outW: baseW,
+      totalH: rawTotalH,
+      totalMP: (baseW * rawTotalH) / 1000000,
+      scaled: false,
+      scaleFactor: 1,
+      slices,
+      parts: slices.length
+    };
+  }
+
+  // Single PNG mode: clamp both total pixels and total height safely
+  let factor = 1;
+  if (rawTotalH > MAX_EXPORT_HEIGHT) {
+    factor = Math.min(factor, MAX_EXPORT_HEIGHT / rawTotalH);
+  }
+  if (baseW * rawTotalH * factor * factor > MAX_EXPORT_PIXELS) {
+    factor = Math.min(factor, Math.sqrt(MAX_EXPORT_PIXELS / (baseW * rawTotalH)));
+  }
+  const scaled = factor < 0.999;
+  const outW = Math.max(120, Math.floor(baseW * factor));
+  const items = [];
+  let y = 0;
+  for (const seg of rawSegments) {
+    const scaledH = Math.max(1, Math.round(seg.img.h * (outW / seg.img.w)));
+    const cropTopPx = Math.round(scaledH * (seg.img.cropTop / 100));
+    const cropBottomPx = Math.round(scaledH * (seg.img.cropBottom / 100));
+    const visH = Math.max(16, scaledH - cropTopPx - cropBottomPx);
+    items.push({
+      imgIdx: seg.imgIdx,
+      img: seg.img,
+      w: outW,
+      scaledH,
+      cropTopPx,
+      sliceOffsetInVis: 0,
+      takeH: visH,
+      destY: y
+    });
+    y += visH;
+  }
+  // Guarantee strict upper bound after rounding
+  const finalH = Math.min(y, MAX_EXPORT_HEIGHT);
+  return {
+    outW,
+    totalH: finalH,
+    totalMP: (outW * finalH) / 1000000,
+    scaled,
+    scaleFactor: factor,
+    slices: [{ h: finalH, items }],
+    parts: 1
+  };
+}
+
+// --- Redaction Drawing ---
+const scratchCanvas = document.createElement('canvas');
+const scratchCtx = scratchCanvas.getContext('2d');
+
+function applyMaskRect(targetCtx, imgCanvas, destX, destY, destW, destH, srcRect, prefs) {
+  if (destW <= 0.5 || destH <= 0.5) return;
+  if (prefs.maskStyle === 'solid') {
+    targetCtx.fillStyle = prefs.solidColor;
+    targetCtx.fillRect(destX, destY, destW, destH);
+    return;
+  }
+  // True irreversible pixel mosaic via downscale + nearest-neighbor upscale
+  const block = Math.max(4, Math.round(prefs.mosaicSize));
+  const sw = Math.max(1, Math.round(destW / block));
+  const sh = Math.max(1, Math.round(destH / block));
+  if (scratchCanvas.width !== sw) scratchCanvas.width = sw;
+  if (scratchCanvas.height !== sh) scratchCanvas.height = sh;
+  scratchCtx.imageSmoothingEnabled = true;
+  scratchCtx.drawImage(
+    imgCanvas,
+    srcRect.x, srcRect.y, Math.max(1, srcRect.w), Math.max(1, srcRect.h),
+    0, 0, sw, sh
+  );
+  const prevSmooth = targetCtx.imageSmoothingEnabled;
+  targetCtx.imageSmoothingEnabled = false;
+  targetCtx.drawImage(scratchCanvas, 0, 0, sw, sh, destX, destY, destW, destH);
+  targetCtx.imageSmoothingEnabled = prevSmooth;
+}
+
+function drawRedactedSlice(targetCtx, item, prefs, drawSelection, selectedBox, draftBox) {
+  const { img, w, scaledH, cropTopPx, sliceOffsetInVis, takeH, destY } = item;
+  const fullToSrcX = img.w / w;
+  const fullToSrcY = img.h / scaledH;
+  const visTop = cropTopPx + sliceOffsetInVis;
+  const visBot = visTop + takeH;
+
+  // Draw base image slice
+  targetCtx.save();
+  targetCtx.beginPath();
+  targetCtx.rect(0, destY, w, takeH);
+  targetCtx.clip();
+
+  targetCtx.drawImage(
+    img.canvas,
+    0, visTop * fullToSrcY, img.w, takeH * fullToSrcY,
+    0, destY, w, takeH
+  );
+
+  // Build list of redaction rects in full scaled image coords: { x, y, w, h }
+  const rects = [];
+  if (prefs.avatarPct > 0) {
+    rects.push({
+      x: 0,
+      y: 0,
+      w: w * (prefs.avatarPct / 100),
+      h: scaledH,
+      isManual: false
+    });
+  }
+  if (prefs.headerPct > 0 && (prefs.headerAll || item.imgIdx === 0)) {
+    rects.push({
+      x: 0,
+      y: 0,
+      w: w,
+      h: scaledH * (prefs.headerPct / 100),
+      isManual: false
+    });
+  }
+  img.boxes.forEach((b, boxIdx) => {
+    rects.push({
+      x: b.x * w,
+      y: b.y * scaledH,
+      w: b.w * w,
+      h: b.h * scaledH,
+      isManual: true,
+      boxIdx
+    });
+  });
+
+  for (const r of rects) {
+    const ry0 = Math.max(visTop, r.y);
+    const ry1 = Math.min(visBot, r.y + r.h);
+    if (ry1 <= ry0) continue;
+    const dx = r.x;
+    const dy = destY + (ry0 - visTop);
+    const dw = r.w;
+    const dh = ry1 - ry0;
+    const srcRect = {
+      x: r.x * fullToSrcX,
+      y: ry0 * fullToSrcY,
+      w: r.w * fullToSrcX,
+      h: (ry1 - ry0) * fullToSrcY
+    };
+    applyMaskRect(targetCtx, img.canvas, dx, dy, dw, dh, srcRect, prefs);
+
+    if (drawSelection && r.isManual && selectedBox &&
+        selectedBox.imgIdx === item.imgIdx && selectedBox.boxIdx === r.boxIdx) {
+      targetCtx.strokeStyle = '#9e3d33';
+      targetCtx.lineWidth = Math.max(2, w / 280);
+      targetCtx.setLineDash([]);
+      targetCtx.strokeRect(dx + 1, dy + 1, Math.max(0, dw - 2), Math.max(0, dh - 2));
+    }
+  }
+
+  // Active drag draft preview
+  if (drawSelection && draftBox && draftBox.imgIdx === item.imgIdx) {
+    const dx = draftBox.x * w;
+    const dy = destY + (draftBox.y * scaledH - visTop);
+    const dw = draftBox.w * w;
+    const dh = draftBox.h * scaledH;
+    targetCtx.fillStyle = 'rgba(47, 82, 67, 0.22)';
+    targetCtx.fillRect(dx, dy, dw, dh);
+    targetCtx.strokeStyle = '#2f5243';
+    targetCtx.lineWidth = Math.max(2, w / 300);
+    targetCtx.setLineDash([6, 4]);
+    targetCtx.strokeRect(dx, dy, dw, dh);
+    targetCtx.setLineDash([]);
+  }
+
+  targetCtx.restore();
+}
+
+// --- Preview Rendering ---
+let rafPending = false;
+function schedulePreview() {
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => {
+    rafPending = false;
+    renderPreview();
+  });
+}
+
+function renderPreview() {
+  if (!state.images.length) {
+    canvas.width = 1;
+    canvas.height = 1;
+    state.layout = [];
+    return;
+  }
+
+  // Keep preview canvas compact & crisp (max 680px wide, safe height)
+  const previewW = 640;
+  const rawLayout = state.images.map((img, idx) => {
+    const scale = previewW / img.w;
+    const scaledH = Math.max(1, Math.round(img.h * scale));
+    const cropTopPx = Math.round(scaledH * (img.cropTop / 100));
+    const cropBottomPx = Math.round(scaledH * (img.cropBottom / 100));
+    const visH = Math.max(20, scaledH - cropTopPx - cropBottomPx);
+    return { imgIdx: idx, img, w: previewW, scaledH, cropTopPx, cropBottomPx, takeH: visH, sliceOffsetInVis: 0, destY: 0 };
+  });
+  let totalH = rawLayout.reduce((s, r) => s + r.takeH, 0);
+  // Protect preview canvas on extreme tall strips too
+  const pFactor = totalH > 9000 ? 9000 / totalH : (previewW * totalH > 6000000 ? Math.sqrt(6000000 / (previewW * totalH)) : 1);
+  const w = Math.max(240, Math.round(previewW * pFactor));
+
+  let y = 0;
+  state.layout = rawLayout.map(seg => {
+    const scaledH = Math.max(1, Math.round(seg.img.h * (w / seg.img.w)));
+    const cropTopPx = Math.round(scaledH * (seg.img.cropTop / 100));
+    const cropBottomPx = Math.round(scaledH * (seg.img.cropBottom / 100));
+    const takeH = Math.max(16, scaledH - cropTopPx - cropBottomPx);
+    const entry = {
+      imgIdx: seg.imgIdx,
+      img: seg.img,
+      w,
+      scaledH,
+      cropTopPx,
+      cropBottomPx,
+      sliceOffsetInVis: 0,
+      takeH,
+      destY: y
+    };
+    y += takeH;
+    return entry;
+  });
+
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== y) canvas.height = y;
+  state.previewScale = w;
+
+  ctx.clearRect(0, 0, w, y);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, y);
+
+  for (const item of state.layout) {
+    drawRedactedSlice(ctx, item, state.prefs, true, state.selectedBox, state.draftBox);
+  }
+
+  // Draw optional preview-only seam guide lines (never exported!)
+  if (state.prefs.showGuides && state.layout.length > 1) {
+    ctx.save();
+    for (let i = 1; i < state.layout.length; i++) {
+      const seamY = state.layout[i].destY;
+      ctx.strokeStyle = 'rgba(47, 82, 67, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(0, seamY);
+      ctx.lineTo(w, seamY);
+      ctx.stroke();
+
+      // Subtle badge pill on the right edge
+      ctx.setLineDash([]);
+      const label = i + ' | ' + (i + 1);
+      ctx.font = '600 12px system-ui, sans-serif';
+      const tw = ctx.measureText(label).width + 14;
+      const bx = w - tw - 8;
+      const by = seamY - 10;
+      ctx.fillStyle = 'rgba(47, 82, 67, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, bx + tw / 2, by + 10.5);
+    }
+    ctx.restore();
+  }
+}
+
+// --- Pointer Drawing & Mask Hit Testing ---
+function canvasPoint(ev) {
+  const rect = canvas.getBoundingClientRect();
+  const sx = canvas.width / Math.max(1, rect.width);
+  const sy = canvas.height / Math.max(1, rect.height);
+  return {
+    x: Math.max(0, Math.min(canvas.width, (ev.clientX - rect.left) * sx)),
+    y: Math.max(0, Math.min(canvas.height, (ev.clientY - rect.top) * sy))
+  };
+}
+
+function locateSlice(py) {
+  for (const seg of state.layout) {
+    if (py >= seg.destY && py <= seg.destY + seg.takeH) return seg;
+  }
+  return state.layout[state.layout.length - 1] || null;
+}
+
+function hitTestBox(px, py) {
+  const seg = locateSlice(py);
+  if (!seg) return null;
+  const boxes = seg.img.boxes;
+  for (let i = boxes.length - 1; i >= 0; i--) {
+    const b = boxes[i];
+    const x0 = b.x * seg.w;
+    const x1 = (b.x + b.w) * seg.w;
+    const y0 = seg.destY + (b.y * seg.scaledH - seg.cropTopPx);
+    const y1 = y0 + b.h * seg.scaledH;
+    if (px >= x0 && px <= x1 && py >= y0 && py <= y1) {
+      return { imgIdx: seg.imgIdx, boxIdx: i };
+    }
+  }
+  return null;
+}
+
+let dragStart = null;
+canvas.addEventListener('pointerdown', ev => {
+  if (!state.images.length) return;
+  const pt = canvasPoint(ev);
+  const hit = hitTestBox(pt.x, pt.y);
+
+  if (state.toolMode === 'scroll') {
+    if (hit) {
+      state.selectedBox = hit;
+      updateBoxBar();
+      schedulePreview();
+    } else if (state.selectedBox) {
+      state.selectedBox = null;
+      updateBoxBar();
+      schedulePreview();
+    }
+    return;
+  }
+
+  // Draw mode
+  const seg = locateSlice(pt.y);
+  if (!seg) return;
+  dragStart = {
+    pointerId: ev.pointerId,
+    seg,
+    startX: pt.x,
+    startY: pt.y,
+    hit,
+    moved: false
+  };
+  try { canvas.setPointerCapture(ev.pointerId); } catch {}
+});
+
+canvas.addEventListener('pointermove', ev => {
+  if (!dragStart || ev.pointerId !== dragStart.pointerId) return;
+  const pt = canvasPoint(ev);
+  const dx = Math.abs(pt.x - dragStart.startX);
+  const dy = Math.abs(pt.y - dragStart.startY);
+  if (dx > 5 || dy > 5) dragStart.moved = true;
+  if (!dragStart.moved) return;
+
+  const seg = dragStart.seg;
+  const x0 = Math.max(0, Math.min(dragStart.startX, pt.x));
+  const x1 = Math.min(seg.w, Math.max(dragStart.startX, pt.x));
+  const y0 = Math.max(seg.destY, Math.min(dragStart.startY, pt.y));
+  const y1 = Math.min(seg.destY + seg.takeH, Math.max(dragStart.startY, pt.y));
+
+  state.draftBox = {
+    imgIdx: seg.imgIdx,
+    x: x0 / seg.w,
+    y: (seg.cropTopPx + (y0 - seg.destY)) / seg.scaledH,
+    w: (x1 - x0) / seg.w,
+    h: (y1 - y0) / seg.scaledH
+  };
+  schedulePreview();
+});
+
+function finishDrag(ev) {
+  if (!dragStart || ev.pointerId !== dragStart.pointerId) return;
+  const info = dragStart;
+  dragStart = null;
+  try { canvas.releasePointerCapture(ev.pointerId); } catch {}
+
+  if (!info.moved) {
+    state.draftBox = null;
+    state.selectedBox = info.hit;
+    updateBoxBar();
+    schedulePreview();
+    return;
+  }
+
+  const box = state.draftBox;
+  state.draftBox = null;
+  if (box && box.w >= 0.02 && box.h >= 0.012) {
+    pushUndo();
+    const img = state.images[box.imgIdx];
+    img.boxes.push({
+      x: clamp(box.x, 0, 0.99, 0),
+      y: clamp(box.y, 0, 0.99, 0),
+      w: clamp(box.w, 0.02, 1 - box.x, 0.1),
+      h: clamp(box.h, 0.012, 1 - box.y, 0.05)
+    });
+    state.selectedBox = { imgIdx: box.imgIdx, boxIdx: img.boxes.length - 1 };
+    updateBoxBar();
+    updateBoxSummary();
+  }
+  schedulePreview();
+}
+
+canvas.addEventListener('pointerup', finishDrag);
+canvas.addEventListener('pointercancel', finishDrag);
+
+// --- UI Sync & Rendering ---
+function updateHint() {
+  el('canvasHint').textContent = state.toolMode === 'draw' ? t('hintDraw') : t('hintScroll');
+}
+
+function updateBoxBar() {
+  const bar = el('boxActionBar');
+  if (!state.selectedBox || !state.images[state.selectedBox.imgIdx]?.boxes[state.selectedBox.boxIdx]) {
+    bar.hidden = true;
+    return;
+  }
+  bar.hidden = false;
+  el('boxActionLabel').textContent = t('boxSelected', { i: state.selectedBox.boxIdx + 1 });
+}
+
+function updateBoxSummary() {
+  const total = state.images.reduce((sum, img) => sum + img.boxes.length, 0);
+  el('boxCountVal').textContent = String(total);
+  el('clearBoxesBtn').disabled = total === 0;
+}
+
+function updateExportMeta() {
+  const plan = computeExportPlan();
+  if (!state.images.length) {
+    el('exportDim').textContent = '—';
+    el('exportSafety').textContent = '';
+    el('exportBtn').disabled = true;
+    el('copyImgBtn').disabled = true;
+    return;
+  }
+  el('exportBtn').disabled = false;
+  el('copyImgBtn').disabled = plan.parts > 1;
+
+  const badge = el('exportSafety');
+  badge.classList.remove('is-scaled');
+
+  if (state.prefs.exportMode === 'split' && plan.parts > 1) {
+    el('exportDim').textContent = plan.outW + ' × ' + plan.totalH.toLocaleString() + ' px · ' + plan.totalMP.toFixed(1) + ' MP';
+    badge.textContent = t('splitTag', { n: plan.parts });
+    badge.classList.add('is-scaled');
+  } else if (plan.scaled) {
+    el('exportDim').textContent = plan.outW + ' × ' + plan.totalH.toLocaleString() + ' px · ' + plan.totalMP.toFixed(1) + ' MP';
+    badge.textContent = t('scaledTag');
+    badge.classList.add('is-scaled');
+  } else {
+    el('exportDim').textContent = plan.outW + ' × ' + plan.totalH.toLocaleString() + ' px · ' + plan.totalMP.toFixed(1) + ' MP';
+    badge.textContent = t('safeTag');
+  }
+}
+
+function syncControlsFromState() {
+  const p = state.prefs;
+  el('styleMosaic').classList.toggle('is-active', p.maskStyle === 'mosaic');
+  el('styleMosaic').setAttribute('aria-pressed', String(p.maskStyle === 'mosaic'));
+  el('styleSolid').classList.toggle('is-active', p.maskStyle === 'solid');
+  el('styleSolid').setAttribute('aria-pressed', String(p.maskStyle === 'solid'));
+  el('mosaicRow').hidden = p.maskStyle !== 'mosaic';
+  el('colorRow').hidden = p.maskStyle !== 'solid';
+
+  el('maskSizeRange').value = String(p.mosaicSize);
+  el('maskSizeVal').textContent = p.mosaicSize + ' px';
+
+  for (const id of ['colorSlate', 'colorInk', 'colorPaper', 'colorPine']) {
+    const btn = el(id);
+    btn.classList.toggle('is-active', btn.dataset.color === p.solidColor);
+  }
+
+  el('avatarRange').value = String(p.avatarPct);
+  el('avatarVal').textContent = p.avatarPct.toFixed(p.avatarPct % 1 === 0 ? 0 : 1) + '%';
+
+  el('headerRange').value = String(p.headerPct);
+  el('headerVal').textContent = p.headerPct.toFixed(p.headerPct % 1 === 0 ? 0 : 1) + '%';
+
+  el('headerAllChk').checked = p.headerAll;
+  el('showGuidesChk').checked = p.showGuides;
+
+  for (const [id, w] of [['width720', 720], ['width1080', 1080], ['width1440', 1440]]) {
+    const btn = el(id);
+    btn.classList.toggle('is-active', p.maxWidth === w);
+    btn.setAttribute('aria-pressed', String(p.maxWidth === w));
+  }
+  el('outSingle').classList.toggle('is-active', p.exportMode === 'single');
+  el('outSingle').setAttribute('aria-pressed', String(p.exportMode === 'single'));
+  el('outSplit').classList.toggle('is-active', p.exportMode === 'split');
+  el('outSplit').setAttribute('aria-pressed', String(p.exportMode === 'split'));
+
+  el('modeScroll').classList.toggle('is-active', state.toolMode === 'scroll');
+  el('modeScroll').setAttribute('aria-pressed', String(state.toolMode === 'scroll'));
+  el('modeDraw').classList.toggle('is-active', state.toolMode === 'draw');
+  el('modeDraw').setAttribute('aria-pressed', String(state.toolMode === 'draw'));
+  canvas.classList.toggle('is-drawing', state.toolMode === 'draw');
+  el('addMoreBtn').disabled = state.images.length >= MAX_IMAGES;
+  el('undoBtn').disabled = state.undoStack.length === 0;
+  updateHint();
+  updateBoxSummary();
+  updateBoxBar();
+}
+
+function makeCropControl(labelText, imgIdx, field, onUpdate) {
+  const img = state.images[imgIdx];
+  const row = document.createElement('div');
+  row.className = 'crop-row';
+
+  const head = document.createElement('div');
+  head.className = 'crop-row-head';
+  const lbl = document.createElement('span');
+  lbl.textContent = labelText;
+
+  const nudges = document.createElement('span');
+  nudges.className = 'nudge-group';
+  const valOut = document.createElement('output');
+  valOut.className = 'tabular';
+  valOut.dir = 'ltr';
+  const formatPct = v => v.toFixed(1) + '%';
+  valOut.textContent = formatPct(img[field]);
+
+  const minus = document.createElement('button');
+  minus.type = 'button';
+  minus.className = 'nudge-btn';
+  minus.textContent = '−';
+  minus.setAttribute('aria-label', labelText + ' -0.5%');
+
+  const plus = document.createElement('button');
+  plus.type = 'button';
+  plus.className = 'nudge-btn';
+  plus.textContent = '+';
+  plus.setAttribute('aria-label', labelText + ' +0.5%');
+
+  const slider = document.createElement('input');
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = '45';
+  slider.step = '0.5';
+  slider.value = String(img[field]);
+  slider.setAttribute('aria-label', labelText);
+
+  function applyVal(next) {
+    const other = field === 'cropTop' ? img.cropBottom : img.cropTop;
+    const clamped = Math.round(clamp(next, 0, Math.min(45, 85 - other), img[field]) * 2) / 2;
+    img[field] = clamped;
+    slider.value = String(clamped);
+    valOut.textContent = formatPct(clamped);
+    onUpdate();
+  }
+
+  let pushed = false;
+  slider.addEventListener('pointerdown', () => { pushed = false; });
+  slider.addEventListener('input', () => {
+    if (!pushed) { pushUndo(); pushed = true; }
+    applyVal(slider.value);
+  });
+  minus.onclick = () => { pushUndo(); applyVal(img[field] - 0.5); };
+  plus.onclick = () => { pushUndo(); applyVal(img[field] + 0.5); };
+
+  nudges.append(valOut, minus, plus);
+  head.append(lbl, nudges);
+  row.append(head, slider);
+  return row;
+}
+
+function renderLists() {
+  const list = el('imageList');
+  const seamList = el('seamEditorList');
+  list.replaceChildren();
+  seamList.replaceChildren();
+  if (!state.images.length) return;
+
+  state.images.forEach((img, idx) => {
+    const li = document.createElement('li');
+    li.className = 'img-item';
+
+    const meta = document.createElement('div');
+    meta.className = 'img-item-meta';
+    const thumb = document.createElement('img');
+    thumb.className = 'img-thumb';
+    thumb.alt = '';
+    thumb.setAttribute('src', img.thumbUrl);
+    const textWrap = document.createElement('div');
+    textWrap.style.minWidth = '0';
+    const name = document.createElement('div');
+    name.className = 'img-name';
+    name.textContent = (idx + 1) + '. ' + img.name;
+    const dims = document.createElement('div');
+    dims.className = 'img-dims tabular';
+    dims.dir = 'ltr';
+    dims.textContent = img.w + '×' + img.h;
+    textWrap.append(name, dims);
+    meta.append(thumb, textWrap);
+
+    const actions = document.createElement('div');
+    actions.className = 'img-item-actions';
+
+    const up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'mini-btn';
+    up.textContent = '↑';
+    up.disabled = idx === 0;
+    up.setAttribute('aria-label', t('moveUp') + ' #' + (idx + 1));
+    up.onclick = () => {
+      if (idx === 0) return;
+      pushUndo();
+      [state.images[idx - 1], state.images[idx]] = [state.images[idx], state.images[idx - 1]];
+      state.selectedBox = null;
+      renderAll();
+    };
+
+    const down = document.createElement('button');
+    down.type = 'button';
+    down.className = 'mini-btn';
+    down.textContent = '↓';
+    down.disabled = idx === state.images.length - 1;
+    down.setAttribute('aria-label', t('moveDown') + ' #' + (idx + 1));
+    down.onclick = () => {
+      if (idx >= state.images.length - 1) return;
+      pushUndo();
+      [state.images[idx], state.images[idx + 1]] = [state.images[idx + 1], state.images[idx]];
+      state.selectedBox = null;
+      renderAll();
+    };
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'mini-btn danger';
+    del.textContent = '×';
+    del.setAttribute('aria-label', t('removeImg') + ' #' + (idx + 1));
+    del.onclick = () => {
+      pushUndo();
+      state.images.splice(idx, 1);
+      state.selectedBox = null;
+      renderAll();
+    };
+
+    actions.append(up, down, del);
+    li.append(meta, actions);
+    list.append(li);
+  });
+
+  const refresh = () => { schedulePreview(); updateExportMeta(); };
+
+  // First image top crop
+  const topCard = document.createElement('div');
+  topCard.className = 'seam-card';
+  const topTitle = document.createElement('div');
+  topTitle.className = 'seam-card-title';
+  topTitle.textContent = t('singleTopLabel');
+  topCard.append(topTitle, makeCropControl(t('cropTop'), 0, 'cropTop', refresh));
+  seamList.append(topCard);
+
+  // Pairwise seams
+  for (let i = 0; i < state.images.length - 1; i++) {
+    const card = document.createElement('div');
+    card.className = 'seam-card';
+    const title = document.createElement('div');
+    title.className = 'seam-card-title';
+    title.textContent = t('seamLabel', { a: i + 1, b: i + 2 });
+    card.append(
+      title,
+      makeCropControl('#' + (i + 1) + ' ' + t('cropBottom'), i, 'cropBottom', refresh),
+      makeCropControl('#' + (i + 2) + ' ' + t('cropTop'), i + 1, 'cropTop', refresh)
+    );
+    seamList.append(card);
+  }
+
+  // Last image bottom crop
+  const lastIdx = state.images.length - 1;
+  const botCard = document.createElement('div');
+  botCard.className = 'seam-card';
+  const botTitle = document.createElement('div');
+  botTitle.className = 'seam-card-title';
+  botTitle.textContent = t('singleBottomLabel', { n: lastIdx + 1 });
+  botCard.append(botTitle, makeCropControl(t('cropBottom'), lastIdx, 'cropBottom', refresh));
+  seamList.append(botCard);
+}
+
+function renderAll() {
+  const has = state.images.length > 0;
+  el('emptyState').hidden = has;
+  el('editorLayout').hidden = !has;
+  el('workspace').classList.toggle('is-empty', !has);
+  syncControlsFromState();
+  renderLists();
+  updateExportMeta();
+  schedulePreview();
+}
+
+// --- Image Loading (Safe Downscale + ObjectURL Cleanup) ---
+function createThumbDataUrl(srcCanvas) {
+  const tw = 68;
+  const th = Math.max(1, Math.round((srcCanvas.height / srcCanvas.width) * tw));
+  const c = document.createElement('canvas');
+  c.width = tw;
+  c.height = th;
+  c.getContext('2d').drawImage(srcCanvas, 0, 0, tw, th);
+  const url = c.toDataURL('image/jpeg', 0.65);
+  c.width = 0;
+  c.height = 0;
+  return url;
+}
+
+function decodeImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = img.naturalWidth > IMPORT_MAX_WIDTH ? IMPORT_MAX_WIDTH / img.naturalWidth : 1;
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        const work = document.createElement('canvas');
+        work.width = w;
+        work.height = h;
+        const wctx = work.getContext('2d');
+        wctx.fillStyle = '#ffffff';
+        wctx.fillRect(0, 0, w, h);
+        wctx.drawImage(img, 0, 0, w, h);
+        resolve({
+          id: nextImgId++,
+          name: file.name || ('screenshot-' + nextImgId + '.png'),
+          w,
+          h,
+          canvas: work,
+          thumbUrl: createThumbDataUrl(work),
+          cropTop: 0,
+          cropBottom: 0,
+          boxes: []
+        });
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(Error('Image decode failed'));
+    };
+    img.setAttribute('src', url);
+  });
+}
+
+async function ingestFiles(fileList) {
+  const files = [...fileList].filter(f => f && f.type && f.type.startsWith('image/'));
+  if (!files.length) return;
+  const remaining = MAX_IMAGES - state.images.length;
+  if (remaining <= 0) {
+    showToast(t('toastLimit'));
+    return;
+  }
+  const batch = files.slice(0, remaining);
+  const clipped = files.length > remaining;
+  let failed = 0;
+
+  const added = [];
+  for (const f of batch) {
+    try {
+      added.push(await decodeImageFile(f));
+    } catch {
+      failed++;
+    }
+  }
+  if (added.length) {
+    pushUndo();
+    state.images.push(...added);
+    renderAll();
+  }
+  if (failed > 0) showToast(t('toastLoadFailed'));
+  else if (clipped) showToast(t('toastLimit'));
+}
+
+// --- Built-in Synthetic Sample Generator (100% fictitious, zero external assets) ---
+function drawBubble(cctx, x, y, w, h, fill, lines, textColor) {
+  cctx.fillStyle = fill;
+  cctx.beginPath();
+  cctx.roundRect(x, y, w, h, 22);
+  cctx.fill();
+  cctx.fillStyle = textColor;
+  cctx.font = '500 24px system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif';
+  cctx.textBaseline = 'top';
+  lines.forEach((line, i) => {
+    cctx.fillText(line, x + 22, y + 18 + i * 34);
+  });
+}
+
+function drawAvatar(cctx, cx, cy, r, bg, initials) {
+  cctx.fillStyle = bg;
+  cctx.beginPath();
+  cctx.arc(cx, cy, r, 0, Math.PI * 2);
+  cctx.fill();
+  cctx.fillStyle = '#ffffff';
+  cctx.font = '700 24px system-ui, sans-serif';
+  cctx.textAlign = 'center';
+  cctx.textBaseline = 'middle';
+  cctx.fillText(initials, cx, cy + 1);
+  cctx.textAlign = 'start';
+}
+
+function buildSampleImage(partIndex, isZh) {
+  const w = 720;
+  const h = 980;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+
+  // Soft chat wallpaper
+  g.fillStyle = '#eef1ed';
+  g.fillRect(0, 0, w, h);
+
+  // Top header bar (simulates status bar + contact name)
+  g.fillStyle = '#dde4df';
+  g.fillRect(0, 0, w, 108);
+  g.fillStyle = '#252b27';
+  g.font = '600 20px system-ui, sans-serif';
+  g.fillText('09:41', 28, 30);
+  g.font = '700 28px system-ui, sans-serif';
+  g.fillText(isZh ? '←  陳小名 (範例群組)' : '←  Alex Chen (Sample)', 28, 76);
+
+  const setsZh = [
+    [
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['明天下午兩點見面嗎？', '記得帶上樣本資料。'] },
+      { me: true, lines: ['沒問題，我整理完就出發。'] },
+      { me: false, av: '#6c7c8a', ini: 'B', lines: ['地點在捷運站 3 號出口，', '找不到可以傳訊 @demo_user_01。'] },
+      { me: true, lines: ['收到！到門口再叫你。'] }
+    ],
+    [
+      { me: false, av: '#6c7c8a', ini: 'B', lines: ['地點在捷運站 3 號出口，', '找不到可以傳訊 @demo_user_01。'] },
+      { me: true, lines: ['收到！到門口再叫你。'] },
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['順便確認一下預算範圍，', '這個案子走簡單耐用路線。'] },
+      { me: true, lines: ['好，我們現場直接對細節。'] }
+    ],
+    [
+      { me: true, lines: ['好，我們現場直接對細節。'] },
+      { me: false, av: '#857767', ini: 'C', lines: ['聯絡人王範例已同意時間，', '文件我先放進共用資料夾囉。'] },
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['太好了，謝謝大家幫忙！'] },
+      { me: true, lines: ['明天見。'] }
+    ]
+  ];
+  const setsEn = [
+    [
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['Are we still meeting at 2 PM?', 'Bring the mockups please.'] },
+      { me: true, lines: ['Yes, packing everything now.'] },
+      { me: false, av: '#6c7c8a', ini: 'B', lines: ['Meet by Exit 3 at the station.', 'Ping @demo_user_01 if needed.'] },
+      { me: true, lines: ['Got it! See you soon.'] }
+    ],
+    [
+      { me: false, av: '#6c7c8a', ini: 'B', lines: ['Meet by Exit 3 at the station.', 'Ping @demo_user_01 if needed.'] },
+      { me: true, lines: ['Got it! See you soon.'] },
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['Quick check on the layout:', 'keep it calm and uncluttered.'] },
+      { me: true, lines: ['Agreed, let us review in person.'] }
+    ],
+    [
+      { me: true, lines: ['Agreed, let us review in person.'] },
+      { me: false, av: '#857767', ini: 'C', lines: ['Jordan Sample confirmed the slot.', 'Draft notes are in the folder.'] },
+      { me: false, av: '#5f7f6d', ini: 'A', lines: ['Awesome, thanks everyone!'] },
+      { me: true, lines: ['See you tomorrow.'] }
+    ]
+  ];
+
+  const rows = (isZh ? setsZh : setsEn)[partIndex];
+  let y = 148;
+  for (const row of rows) {
+    const bh = row.lines.length * 34 + 34;
+    const bw = 468;
+    if (row.me) {
+      drawBubble(g, w - bw - 28, y, bw, bh, '#2f5243', row.lines, '#ffffff');
+    } else {
+      drawAvatar(g, 60, y + 34, 34, row.av, row.ini);
+      drawBubble(g, 114, y, bw, bh, '#ffffff', row.lines, '#252b27');
+    }
+    y += bh + 52;
+  }
+
+  // Bottom chat input bar (to show seam trimming)
+  g.fillStyle = '#e5e7e3';
+  g.fillRect(0, h - 94, w, 94);
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.roundRect(24, h - 72, w - 120, 48, 24);
+  g.fill();
+  g.fillStyle = '#7b847e';
+  g.font = '500 22px system-ui, sans-serif';
+  g.fillText(isZh ? '輸入訊息…' : 'Message…', 48, h - 41);
+
+  return {
+    id: nextImgId++,
+    name: 'sample-' + (partIndex + 1) + '.png',
+    w,
+    h,
+    canvas: c,
+    thumbUrl: createThumbDataUrl(c),
+    cropTop: partIndex > 0 ? 11.5 : 0,
+    cropBottom: partIndex < 2 ? 10.5 : 0,
+    boxes: []
+  };
+}
+
+function loadSampleChat() {
+  const isZh = currentLang().startsWith('zh');
+  pushUndo();
+  state.images = [
+    buildSampleImage(0, isZh),
+    buildSampleImage(1, isZh),
+    buildSampleImage(2, isZh)
+  ];
+  state.prefs.avatarPct = 15.5;
+  state.prefs.headerPct = 11;
+  state.prefs.headerAll = true;
+  state.prefs.maskStyle = 'mosaic';
+  state.selectedBox = null;
+  savePrefs();
+  renderAll();
+  showToast(t('toastSampleLoaded'));
+}
+
+// --- Export Engine (100% local PNG, auto-release temporary canvas memory) ---
+function renderSliceToBlob(slice, outW) {
+  return new Promise((resolve, reject) => {
+    const out = document.createElement('canvas');
+    out.width = outW;
+    out.height = Math.max(1, slice.h);
+    const octx = out.getContext('2d');
+    if (!octx) {
+      out.width = 0;
+      out.height = 0;
+      reject(Error('Canvas unavailable'));
+      return;
+    }
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, out.width, out.height);
+    for (const item of slice.items) {
+      drawRedactedSlice(octx, item, state.prefs, false, null, null);
+    }
+    out.toBlob(blob => {
+      out.width = 0;
+      out.height = 0;
+      if (blob) resolve(blob);
+      else reject(Error('PNG export returned empty blob'));
+    }, 'image/png');
+  });
+}
+
+function timestampSlug() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.download = filename;
+  a.rel = 'noopener';
+  a.setAttribute('href', url);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+async function exportPng() {
+  if (!state.images.length) return;
+  const plan = computeExportPlan();
+  const btn = el('exportBtn');
+  btn.disabled = true;
+  try {
+    const stamp = timestampSlug();
+    for (let i = 0; i < plan.slices.length; i++) {
+      const blob = await renderSliceToBlob(plan.slices[i], plan.outW);
+      const name = plan.slices.length === 1
+        ? 'chat-blur-' + stamp + '.png'
+        : 'chat-blur-' + stamp + '-part' + (i + 1) + '.png';
+      triggerBlobDownload(blob, name);
+    }
+    showToast(plan.slices.length === 1 ? t('toastExported') : t('toastExportParts', { n: plan.slices.length }));
+  } catch {
+    showToast(t('unexpectedError'));
+  } finally {
+    btn.disabled = state.images.length === 0;
+  }
+}
+
+async function copyImage() {
+  if (!state.images.length) return;
+  const plan = computeExportPlan();
+  if (plan.parts > 1 || typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+    showToast(t('toastCopyUnsupported'));
+    return;
+  }
+  try {
+    const blob = await renderSliceToBlob(plan.slices[0], plan.outW);
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    showToast(t('toastCopied'));
+  } catch {
+    showToast(t('toastCopyUnsupported'));
+  }
+}
+
+// --- Share Tool (R053: inside Help dialog) ---
+async function shareTool() {
+  const shareData = { title: t('appTitle'), url: PUBLIC_URL };
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(PUBLIC_URL);
+    showToast(t('toastShared'));
+  } catch {
+    showToast(PUBLIC_URL);
+  }
+}
+
+// --- Event Wiring ---
+el('help').onclick = () => dialog.showModal();
+el('shareBtn').onclick = shareTool;
+el('pickBtn').onclick = () => fileInput.click();
+el('addMoreBtn').onclick = () => fileInput.click();
+el('sampleBtn').onclick = loadSampleChat;
+el('undoBtn').onclick = undo;
+el('exportBtn').onclick = exportPng;
+el('copyImgBtn').onclick = copyImage;
+
+fileInput.onchange = async () => {
+  if (fileInput.files?.length) await ingestFiles(fileInput.files);
+  fileInput.value = '';
+};
+
+// Drag-and-drop import on empty state
+const dropZone = el('dropZone');
+dropZone.addEventListener('dragover', ev => {
+  ev.preventDefault();
+  dropZone.classList.add('is-dragover');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('is-dragover'));
+dropZone.addEventListener('drop', async ev => {
+  ev.preventDefault();
+  dropZone.classList.remove('is-dragover');
+  if (ev.dataTransfer?.files?.length) await ingestFiles(ev.dataTransfer.files);
+});
+
+// Interaction mode toggle
+el('modeScroll').onclick = () => {
+  state.toolMode = 'scroll';
+  syncControlsFromState();
+};
+el('modeDraw').onclick = () => {
+  state.toolMode = 'draw';
+  syncControlsFromState();
+};
+
+// Delete selected box
+el('deleteBoxBtn').onclick = () => {
+  const sel = state.selectedBox;
+  if (!sel || !state.images[sel.imgIdx]?.boxes[sel.boxIdx]) return;
+  pushUndo();
+  state.images[sel.imgIdx].boxes.splice(sel.boxIdx, 1);
+  state.selectedBox = null;
+  updateBoxBar();
+  updateBoxSummary();
+  schedulePreview();
+};
+
+el('clearBoxesBtn').onclick = () => {
+  if (!state.images.some(img => img.boxes.length > 0)) return;
+  pushUndo();
+  for (const img of state.images) img.boxes = [];
+  state.selectedBox = null;
+  updateBoxBar();
+  updateBoxSummary();
+  schedulePreview();
+};
+
+// Mask style & options
+el('styleMosaic').onclick = () => {
+  state.prefs.maskStyle = 'mosaic';
+  savePrefs();
+  syncControlsFromState();
+  schedulePreview();
+};
+el('styleSolid').onclick = () => {
+  state.prefs.maskStyle = 'solid';
+  savePrefs();
+  syncControlsFromState();
+  schedulePreview();
+};
+
+el('maskSizeRange').oninput = () => {
+  state.prefs.mosaicSize = Math.round(clamp(el('maskSizeRange').value, 6, 32, 14));
+  el('maskSizeVal').textContent = state.prefs.mosaicSize + ' px';
+  savePrefs();
+  schedulePreview();
+};
+
+for (const id of ['colorSlate', 'colorInk', 'colorPaper', 'colorPine']) {
+  const btn = el(id);
+  btn.onclick = () => {
+    state.prefs.solidColor = btn.dataset.color;
+    savePrefs();
+    syncControlsFromState();
+    schedulePreview();
+  };
+}
+
+el('avatarRange').oninput = () => {
+  const v = Math.round(clamp(el('avatarRange').value, 0, 28, 0) * 2) / 2;
+  state.prefs.avatarPct = v;
+  el('avatarVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
+  savePrefs();
+  schedulePreview();
+};
+
+el('headerRange').oninput = () => {
+  const v = Math.round(clamp(el('headerRange').value, 0, 22, 0) * 2) / 2;
+  state.prefs.headerPct = v;
+  el('headerVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
+  savePrefs();
+  schedulePreview();
+};
+
+el('headerAllChk').onchange = () => {
+  state.prefs.headerAll = el('headerAllChk').checked;
+  savePrefs();
+  schedulePreview();
+};
+
+el('showGuidesChk').onchange = () => {
+  state.prefs.showGuides = el('showGuidesChk').checked;
+  savePrefs();
+  schedulePreview();
+};
+
+el('resetCropsBtn').onclick = () => {
+  if (!state.images.some(img => img.cropTop > 0 || img.cropBottom > 0)) return;
+  pushUndo();
+  for (const img of state.images) { img.cropTop = 0; img.cropBottom = 0; }
+  renderAll();
+};
+
+// Export options
+for (const [id, w] of [['width720', 720], ['width1080', 1080], ['width1440', 1440]]) {
+  el(id).onclick = () => {
+    state.prefs.maxWidth = w;
+    savePrefs();
+    syncControlsFromState();
+    updateExportMeta();
+  };
+}
+el('outSingle').onclick = () => {
+  state.prefs.exportMode = 'single';
+  savePrefs();
+  syncControlsFromState();
+  updateExportMeta();
+};
+el('outSplit').onclick = () => {
+  state.prefs.exportMode = 'split';
+  savePrefs();
+  syncControlsFromState();
+  updateExportMeta();
+};
+
+// Clear all workspace (keeps Undo available for accidental clicks)
+el('resetAllBtn').onclick = () => {
+  if (!state.images.length) return;
+  if (!confirm(t('confirmClear'))) return;
+  pushUndo();
+  state.images = [];
+  state.selectedBox = null;
+  state.draftBox = null;
+  renderAll();
+  showToast(t('toastReset'));
+};
+
+// Mobile panel tabs
+const tabMap = [
+  ['tabMask', 'panelMask'],
+  ['tabSeam', 'panelSeam'],
+  ['tabExport', 'panelExport']
+];
+for (const [tabId, panelId] of tabMap) {
+  el(tabId).onclick = () => {
+    for (const [tid, pid] of tabMap) {
+      const active = tid === tabId;
+      el(tid).classList.toggle('is-active', active);
+      el(tid).setAttribute('aria-selected', String(active));
+      el(pid).classList.toggle('is-active', active);
+    }
+  };
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', ev => {
+  const tag = (document.activeElement?.tagName || '').toLowerCase();
+  const inField = tag === 'input' || tag === 'select' || tag === 'textarea';
+  if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && ev.key.toLowerCase() === 'z' && !inField) {
+    if (state.undoStack.length) {
+      ev.preventDefault();
+      undo();
+    }
+    return;
+  }
+  if (ev.key === 'Escape' && !dialog.open && state.selectedBox) {
+    state.selectedBox = null;
+    updateBoxBar();
+    schedulePreview();
+    return;
+  }
+  if (ev.key === '?' && !inField && !dialog.open) {
+    dialog.showModal();
+  }
+});
+
+// Global error escape hatch
+function showErrorBar() {
+  el('errorBar').hidden = false;
+}
+window.addEventListener('error', showErrorBar);
+window.addEventListener('unhandledrejection', showErrorBar);
+el('recoverBtn').onclick = () => {
+  try {
+    localStorage.removeItem(PREF_KEY);
+    localStorage.removeItem(LANG_KEY);
+  } catch {}
+  state.prefs = { ...DEFAULT_PREFS };
+  state.images = [];
+  state.undoStack = [];
+  state.selectedBox = null;
+  state.draftBox = null;
+  choice = null;
+  el('errorBar').hidden = true;
+  translate();
+  renderAll();
+};
+
+// Initial render
+translate();
+renderAll();
+</script>
+</body>
+</html>

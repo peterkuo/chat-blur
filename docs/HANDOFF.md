@@ -1,0 +1,72 @@
+# chat-blur 接手紀錄
+
+## 施工前查核與適用條件
+
+- **查核日期**：2026-12-25（依授權自動化建立 `v001 · Beta`）
+- **已讀規範**：`webApp/AGENTS.md`、`webapp-kit/AGENTS.md`、`webapp-kit/START.md`、`webapp-kit/docs/TASTE.md`、`webapp-kit/publishing.md`、`webapp-kit/design.md`、`webapp-kit/languages.md`、`webapp-kit/legal.md`。
+- **主要裝置與情境**：一般全裝置工具（行動裝置優先，支援桌機拖放與滑鼠精準畫框）；主要用於 LINE / Threads / IG 對話截圖打碼與拼長圖。
+- **不適用項目**：Siri 捷徑、多份安裝獨立紀錄（本工具不將截圖保存至本機儲存）、模擬實物（非擬真硬體工具）。
+- **R053 分享歸類**：純個人即時隱私處理工具 → 分享按鈕置於「？」說明頁頂端，只分享乾淨正式網址，不含任何圖片或私人參數。
+- **Beta 標記**：`version.js` 維持 `v001`；頁首以低調純文字顯示 `v001 · Beta` 與 `by TaiOne`（整組 `dir="ltr"`、不可點擊）。
+
+## 預覽編號
+
+- 首版 `v001`（由 `node tools/prepare-preview.mjs` 準備並同步重建 `offline.html`）。
+
+## 歷史版本
+
+- 「？」→「歷史版本」按需讀取 `history/index.json`。首版為空陣列 `[]`。
+- 往後發布由 `tools/publish.mjs` 依遠端已部署提交封存舊版單檔並保持儲存隔離。
+
+## 正式站瀏覽統計
+
+- 使用 `taione` 的 GoatCounter，限定 `https://peterkuo.github.io/chat-blur/` 與 `/chat-blur/index.html`。
+- 線上頂層頁面可見時只計一次，固定路徑 `/chat-blur/`、固定標題 `chat-blur`、隨機防快取值，排除網址參數與任何圖片資料。
+
+## 共用測試清單與 GitHub 公開目錄
+
+- **Local 測試清單**：待發布後執行 `catalog.mjs --add` 與 `--refresh` 同步。
+- **公開目錄 `webApps`**：`tools/directory-names.json` 已填妥 18 語系當地名稱；發布後投遞 `directory-queue.mjs enqueue chat-blur` 避免搶鎖。
+
+## 核心規格與實作摘要
+
+- 1～6 張截圖匯入（支援點選、拖曳與內建 3 張虛構範例對話）。
+- 批次打碼：左側頭像欄寬滑桿（`0%–28%`）、頂部名稱列高度滑桿（`0%–22%`，可切換僅第 1 張或全部），支援「馬賽克（像素化不可逆）」與「純色遮罩（4 色）」。
+- 手動畫額外遮罩框：`捲動 / 畫遮罩框` 明確模式切換、點擊既有遮罩框移除、支援 Undo（最多 30 步）。
+- 上下重疊裁切線：順序上移／下移／移除、每張頂部／底部裁切百分比微調（含 `−0.5% / +0.5%`）、預覽接縫虛線開關（匯出絕不含虛線）。
+- 安全降採樣匯出：匯入端寬度上限 `1440px`；匯出端預設 `1080px`（可選 `720 / 1080 / 1440`），強制限制 `12 MP` 與 `14,000 px` 高度，提供單張自動等比縮放與安全分段輸出兩種模式，完成後釋放暫存 Canvas。
+- 18 語系完整翻譯（`locales.js`，含 `ar` RTL 與 `de` 長字串排版檢查）、`try/catch` `localStorage` 包裝、`schemaVersion: 1`、全域錯誤逃生列、零外部執行期 CDN。
+
+## 本機預覽、測試、建置及發布指令
+
+```sh
+node tools/icons.mjs
+node tools/prepare-preview.mjs
+node --test tools/verify.mjs
+node tools/preview.mjs
+```
+
+## GitHub 儲存庫、分支、Pages 來源、正式網址
+
+- 儲存庫：`https://github.com/peterkuo/chat-blur`（公開，`main` 根目錄 Pages）
+- 正式網址：`https://peterkuo.github.io/chat-blur/`
+- 備註：目前 GitHub CLI token 含 `repo` 權限但缺少 `workflow` scope，因此首次推送先移除範本 `.github/workflows/verify.yml`；所有靜態檢查與 Playwright 驗收已於本機通過，待日後補授 `workflow` scope 再補回 GitHub Actions 檔。
+- 提交 SHA / 部署驗證 / 佇列狀態：發布後於下方補填。
+
+## 已測項目與結果、實機待測項目
+
+- **自動化單元與靜態檢查（2026-12-25）**：
+  - `node --test tools/verify.mjs`：PASS `19/19`（含 18 語系、離線單檔一致性、快取與 manifest、GoatCounter 隱私隔離、歷史版本隔離、18 語系目錄名稱、孤兒控件掃描）。
+  - `node ..\webapp-kit\tools\stability-lint.mjs chat-blur`：PASS `0 error(s), 0 warn(s)`。
+- **無頭 Chrome（Playwright）綜合驗收（2026-12-25）**：
+  - 桌面 `1280×800` 與手機 `390×844`：0 筆 `console.error` / `pageerror` / HTTP 失敗請求、零水平溢位、觸控主按鈕高度 ≥ 44px。
+  - 核心互動：切換繁中顯示「對話打碼拼長圖」、載入 3 張範例對話、批次滑桿（頭像欄寬/頂部列高）、馬賽克/純色遮罩切換、拖曳手繪遮罩框＋復原＋刪除、手機「打碼/接縫/匯出」三頁籤切換、清空重置。
+  - 安全上限壓測（6 張 `1440×2800`）：單張模式自動等比縮放 ≤ `12 MP` 與 ≤ `14,000 px`；分段模式自動切為 `2` 張安全 PNG。
+  - 真實匯出下載：`chat-blur-20261225-1539.png`（`119,112 B`，`image/png`）。
+  - 邊界與離線：損毀 `localStorage` 重整容錯正常、`de` 德文與 `ar` 阿拉伯文（RTL）無水平溢位、`file://` 實開 `offline.html` 完整可用且含 `v001 · Beta` / `by TaiOne` / MIT License。
+- **實機待測項目**：iPhone / iPad Safari、Android Chrome 實機觸控捲動與畫框手感、超大截圖（6 張 3x Retina）匯出記憶體表現、加入主畫面與離線重開。
+
+## 已知限制與下一步
+
+- 最多同時處理 6 張截圖；複製圖片受限瀏覽器 `ClipboardItem` 支援度，下載 PNG 皆可運作。
+- 待實機確認後視回饋決定是否移除 `Beta` 標記並編 `v002`。
