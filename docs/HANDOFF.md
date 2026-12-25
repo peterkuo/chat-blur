@@ -25,8 +25,8 @@
 
 ## 共用測試清單與 GitHub 公開目錄
 
-- **Local 測試清單**：待發布後執行 `catalog.mjs --add` 與 `--refresh` 同步。
-- **公開目錄 `webApps`**：`tools/directory-names.json` 已填妥 18 語系當地名稱；發布後投遞 `directory-queue.mjs enqueue chat-blur` 避免搶鎖。
+- **Local 測試清單**：已於 `webapp-kit/catalog.local` 登記 `"chat-blur": "對話打碼拼長圖"`（2026-12-25；執行 `catalog.mjs --refresh` 時因本機 4417 清單服務未啟動而逾時，啟動服務後可自動刷新）。
+- **公開目錄 `webApps`**：`tools/directory-names.json` 已填妥 18 語系當地名稱；已投遞至佇列 `directory-queue.mjs`（`id: 26`, `appKey: "chat-blur"`, `version: "v001"`, `sha: "047d70eba394a5f9077977fa2731c7c3e55f8c55"`, `status: "pending"`），待 `webApps` 總排程統一 `flush`。
 
 ## 核心規格與實作摘要
 
@@ -48,10 +48,14 @@ node tools/preview.mjs
 
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
 
-- 儲存庫：`https://github.com/peterkuo/chat-blur`（公開，`main` 根目錄 Pages）
-- 正式網址：`https://peterkuo.github.io/chat-blur/`
-- 備註：目前 GitHub CLI token 含 `repo` 權限但缺少 `workflow` scope，因此首次推送先移除範本 `.github/workflows/verify.yml`；所有靜態檢查與 Playwright 驗收已於本機通過，待日後補授 `workflow` scope 再補回 GitHub Actions 檔。
-- 提交 SHA / 部署驗證 / 佇列狀態：發布後於下方補填。
+- **儲存庫**：`https://github.com/peterkuo/chat-blur`（公開，`main` 根目錄 Pages）
+- **正式網址**：`https://peterkuo.github.io/chat-blur/`（`https_enforced: true`）
+- **初始發布提交 SHA**：`047d70eba394a5f9077977fa2731c7c3e55f8c55`（`origin/main` 已比對一致）
+- **About / Website**：英文簡介與 Website `https://peterkuo.github.io/chat-blur/` 已設定。
+- **Pages 部署驗證**：GitHub API `pages/builds/latest` 回報 `status: "built"`、`commit: "047d70eba394a5f9077977fa2731c7c3e55f8c55"`、`error: null`（`2026-12-25T09:55:35Z`）。
+- **線上 HTTP 直連驗證（受本機網路環境限制）**：本機 DNS 將 `peterkuo.github.io` 解析至 `202.39.62.156` / `2001:b000:1a0:3505:202:39:62:15d` 並於 443 埠逾時，未能直接從本機測得 HTTP 200；請於手機或正常可連 GitHub Pages 網路環境開啟複核。
+- **目錄佇列狀態**：`directory-queue` `id: 26`、`status: "pending"`。
+- **備註**：目前 GitHub CLI token 含 `repo` 權限但缺少 `workflow` scope，因此首次推送先移除範本 `.github/workflows/verify.yml`；所有靜態檢查與 Playwright 驗收已於本機通過，待日後補授 `workflow` scope 再補回 GitHub Actions 檔。
 
 ## 已測項目與結果、實機待測項目
 
