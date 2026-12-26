@@ -11,7 +11,16 @@
 
 ## 預覽編號
 
-- 首版 `v001`（由 `node tools/prepare-preview.mjs` 準備並同步重建 `offline.html`）。
+- 最新版 `v002`（2026-12-26 依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕，並由 `node tools/prepare-preview.mjs` 升版且同步重建 `offline.html`）。
+- 首版 `v001`（2026-12-25 初始上線）。
+
+## v002 修繕摘要（2026-12-26，依 `docs/REVIEW.md`）
+
+- **修正馬賽克等比縮放漏洞**：`applyMaskRect()` 依目標畫布寬度（`canvasWidth / 640`）等比計算馬賽克塊大小，確保 `1080px`/`1440px` 匯出顆粒度與 `640px` 預覽完全一致，消除高解析度匯出漏碼風險。
+- **預覽區黏滯固定**：桌機 `.preview-pane` 加上 `position: sticky; top: 14px;`（畫布高度自適應 `calc(100dvh - 150px)`），手機版 `.preview-pane` 釘頂固定（`max-height: 40dvh`）搭配下方控制區獨立捲動，消除調接縫與滑桿時的盲調體驗。
+- **補齊快流與狀態潔淨**：支援 `Ctrl+V` / `⌘+V` 剪貼簿貼圖、進入編輯區後直接拖放補圖、`Delete` / `Backspace` 刪除選取手動框；「試試範例對話」改為記憶體暫態（`isSampleSession`），不再污染使用者 `localStorage` 偏好；批次打碼全控件（風格、馬賽克大小、4 色票、頭像／頂列滑桿、套用全部）皆補齊 `Undo`。
+- **分段匯出接縫對齊與防攔截**：`Auto-split` 優先於截圖接縫處分頁、不橫切文字行，多檔下載改為間隔 `220ms` 依序觸發。
+- **80/20 介面減法與熱區升級（R098 / R100）**：合併「截圖順序」與「接縫裁切」為單一整合卡片流 `#seamFlow`（僅 1 張圖時自動隱藏接縫說明與虛線開關）；將 `.mini-btn`、`.nudge-btn`、`.seg-btn`、`.icon-text-btn`、`.chip-btn` 全部放大至 `≥44×44px` 且拉開刪除鍵間距；將低頻輸出寬度與分段選項收進 `<details id="exportAdvanced">`（18 語系補齊 `exportAdvanced`）；Toast 升級 `popover="manual"` Top Layer 顯示。
 
 ## 歷史版本
 
@@ -59,7 +68,12 @@ node tools/preview.mjs
 
 ## 已測項目與結果、實機待測項目
 
-- **自動化單元與靜態檢查（2026-12-25）**：
+- **v002 自動化測試與品質驗收（2026-12-26）**：
+  - `node tools/prepare-preview.mjs`：自動升版 `v002` 並重建單檔 `offline.html`。
+  - `node --test tools/verify.mjs`：PASS `19/19`（含 18 語系完整鍵值、離線單檔一致性、快取與 manifest、GoatCounter 隱私隔離、歷史版本隔離、孤兒控件掃描）。
+  - `node ..\webapp-kit\tools\stability-lint.mjs chat-blur`：PASS `0 error(s), 0 warn(s)`。
+  - `node ..\webapp-kit\tools\stability-smoke.mjs chat-blur`：PASS `5/5 gates`（無頭 Chromium 實測啟動、零錯誤、DOM／排版／互動閘門全過）。
+- **v001 自動化單元與靜態檢查（2026-12-25）**：
   - `node --test tools/verify.mjs`：PASS `19/19`（含 18 語系、離線單檔一致性、快取與 manifest、GoatCounter 隱私隔離、歷史版本隔離、18 語系目錄名稱、孤兒控件掃描）。
   - `node ..\webapp-kit\tools\stability-lint.mjs chat-blur`：PASS `0 error(s), 0 warn(s)`。
 - **無頭 Chrome（Playwright）綜合驗收（2026-12-25）**：

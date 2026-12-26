@@ -178,9 +178,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-block { width: 100%; }
 
 .chip-btn {
-  min-height: 36px;
+  min-height: 44px;
   min-width: auto;
-  padding: 4px 12px;
+  padding: 6px 14px;
   font-size: 0.86rem;
   font-weight: 600;
   background: var(--surface);
@@ -270,6 +270,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   display: flex;
   flex-direction: column;
   gap: 10px;
+  position: sticky;
+  top: 14px;
+  align-self: start;
+}
+
+.editor-layout.is-dragover .canvas-stage {
+  border-color: var(--accent);
+  background: #eff3ef;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .canvas-toolbar {
@@ -307,7 +316,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   min-width: 0;
   padding: 6px 10px;
   border-radius: 8px;
@@ -337,7 +346,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 10px;
   border-radius: 8px;
   background: var(--surface-alt);
@@ -355,8 +364,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-height: 300px;
-  max-height: 76dvh;
+  min-height: 280px;
+  max-height: calc(100dvh - 150px);
   overflow: auto;
 }
 
@@ -539,30 +548,34 @@ input[type="range"] {
   gap: 8px;
 }
 
-/* Image list & seam editors */
-.image-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* Merged image & seam flow */
+.seam-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.img-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.img-item {
+.img-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 6px 8px;
+  flex-wrap: wrap;
 }
 
 .img-item-meta {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 110px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -592,13 +605,14 @@ input[type="range"] {
 
 .img-item-actions {
   display: inline-flex;
+  align-items: center;
   gap: 4px;
   flex-shrink: 0;
 }
 
 .mini-btn {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 6px;
   border-radius: 8px;
   background: var(--surface);
@@ -606,39 +620,82 @@ input[type="range"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.85rem;
+  font-size: 0.92rem;
+  font-weight: 600;
 }
 
-.mini-btn.danger { color: var(--danger); }
+.mini-btn.danger {
+  color: var(--danger);
+  margin-inline-start: 8px;
+  border-color: #d6b6b2;
+}
 
-.seam-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.edge-crop-details {
   border-top: 1px solid var(--line);
-  padding-top: 10px;
+  padding-top: 6px;
 }
 
-.seam-editor-list {
+.edge-crop-details summary {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  list-style: none;
+  cursor: pointer;
 }
 
-.seam-card {
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px;
+.edge-crop-details summary::-webkit-details-marker { display: none; }
+.edge-crop-details summary::before {
+  content: '▸';
+  margin-inline-end: 6px;
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.edge-crop-details[open] summary::before { transform: rotate(90deg); }
+
+.edge-crop-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding-top: 4px;
 }
 
-.seam-card-title {
+.seam-card {
+  background: var(--surface-alt);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  padding: 6px 10px 10px;
+}
+
+.seam-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--accent);
+  list-style: none;
+  cursor: pointer;
+}
+
+.seam-card summary::-webkit-details-marker { display: none; }
+.seam-card summary::before {
+  content: '▸';
+  margin-inline-end: 6px;
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.seam-card[open] summary::before { transform: rotate(90deg); }
+
+.seam-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
 }
 
 .crop-row {
@@ -662,17 +719,57 @@ input[type="range"] {
 }
 
 .nudge-btn {
-  min-width: 34px;
-  min-height: 32px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 6px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   border: 1px solid var(--line);
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
 /* Export section */
+.export-advanced {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+
+.export-advanced-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  list-style: none;
+  cursor: pointer;
+}
+
+.export-advanced-summary::-webkit-details-marker { display: none; }
+.export-advanced-summary::before {
+  content: '▸';
+  margin-inline-end: 4px;
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.export-advanced[open] .export-advanced-summary::before { transform: rotate(90deg); }
+
+.advanced-meta {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--accent);
+  margin-inline-start: auto;
+}
+
+.export-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
 .export-meta {
   background: var(--bg);
   border: 1px solid var(--line);
@@ -707,12 +804,15 @@ input[type="range"] {
   justify-content: flex-end;
 }
 
-/* Toast & error bar */
+/* Toast & error bar (R098 Top Layer via Popover API) */
 .toast {
   position: fixed;
+  inset: auto;
   left: 50%;
   bottom: max(20px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
+  margin: 0;
+  border: 0;
   background: var(--ink);
   color: var(--surface);
   padding: 10px 18px;
@@ -837,14 +937,29 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 #pastVersions a:active { opacity: 0.72; }
 
-/* Mobile single-column tabbed workspace */
+/* Mobile single-column tabbed workspace with pinned top preview */
 @media (max-width: 919px) {
   .editor-layout {
     grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .preview-pane {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    background: var(--bg);
+    padding-top: 4px;
+    padding-bottom: 6px;
+    gap: 6px;
+    border-bottom: 1px solid var(--line);
   }
   .canvas-stage {
-    max-height: 52dvh;
-    padding: 10px;
+    min-height: 180px;
+    max-height: 40dvh;
+    padding: 8px;
+  }
+  .canvas-hint {
+    font-size: 0.8rem;
   }
   .mobile-tabs {
     display: grid;

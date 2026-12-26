@@ -88,6 +88,7 @@ function loadPrefs() {
 }
 
 function savePrefs() {
+  if (state.isSampleSession) return;
   try {
     localStorage.setItem(PREF_KEY, JSON.stringify({ ...state.prefs, schemaVersion: SCHEMA_VERSION }));
   } catch {}
@@ -97,6 +98,7 @@ function savePrefs() {
 let nextImgId = 1;
 const state = {
   prefs: loadPrefs(),
+  isSampleSession: false,
   images: [], // [{ id, name, w, h, canvas, thumbUrl, cropTop, cropBottom, boxes: [{x,y,w,h}] }]
   toolMode: 'scroll', // 'scroll' | 'draw'
   selectedBox: null,  // { imgIdx, boxIdx }
@@ -114,6 +116,7 @@ function hasActiveWork() {
 function snapshotState() {
   return {
     prefs: { ...state.prefs },
+    isSampleSession: state.isSampleSession,
     images: state.images.map(img => ({
       ref: img,
       cropTop: img.cropTop,
@@ -133,6 +136,7 @@ function undo() {
   const prev = state.undoStack.pop();
   if (!prev) return;
   state.prefs = { ...DEFAULT_PREFS, ...prev.prefs };
+  state.isSampleSession = Boolean(prev.isSampleSession);
   state.images = prev.images.map(entry => {
     entry.ref.cropTop = entry.cropTop;
     entry.ref.cropBottom = entry.cropBottom;
@@ -147,14 +151,25 @@ function undo() {
   showToast(t('toastUndone'));
 }
 
-// --- Toast ---
+// --- Toast (R098 Top Layer via Popover API with safe fallback) ---
 let toastTimer = null;
 function showToast(msg) {
   const node = el('toast');
   node.textContent = msg;
   node.hidden = false;
+  if (typeof node.showPopover === 'function') {
+    try {
+      if (node.matches(':popover-open')) node.hidePopover();
+      node.showPopover();
+    } catch {}
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { node.hidden = true; }, 1900);
+  toastTimer = setTimeout(() => {
+    if (typeof node.hidePopover === 'function') {
+      try { node.hidePopover(); } catch {}
+    }
+    node.hidden = true;
+  }, 1900);
 }
 
 // --- Translation ---
@@ -226,6 +241,12 @@ function computeExportPlan() {
     let curH = 0;
 
     for (const seg of rawSegments) {
+      // Prefer breaking on screenshot seams so chat lines are not sliced in half
+      if (current.length && seg.visH <= maxSliceH && curH + seg.visH > maxSliceH) {
+        slices.push({ h: curH, items: current });
+        current = [];
+        curH = 0;
+      }
       let consumed = 0;
       while (consumed < seg.visH) {
         const remaining = seg.visH - consumed;
@@ -309,15 +330,17 @@ function computeExportPlan() {
 const scratchCanvas = document.createElement('canvas');
 const scratchCtx = scratchCanvas.getContext('2d');
 
-function applyMaskRect(targetCtx, imgCanvas, destX, destY, destW, destH, srcRect, prefs) {
+function applyMaskRect(targetCtx, imgCanvas, destX, destY, destW, destH, srcRect, prefs, canvasWidth) {
   if (destW <= 0.5 || destH <= 0.5) return;
   if (prefs.maskStyle === 'solid') {
     targetCtx.fillStyle = prefs.solidColor;
     targetCtx.fillRect(destX, destY, destW, destH);
     return;
   }
-  // True irreversible pixel mosaic via downscale + nearest-neighbor upscale
-  const block = Math.max(4, Math.round(prefs.mosaicSize));
+  // True irreversible pixel mosaic scaled proportionally to target canvas width
+  // so 1080px / 1440px exports match the 640px preview granularity identically.
+  const refWidth = canvasWidth || 640;
+  const block = Math.max(4, Math.round(prefs.mosaicSize * (refWidth / 640)));
   const sw = Math.max(1, Math.round(destW / block));
   const sh = Math.max(1, Math.round(destH / block));
   if (scratchCanvas.width !== sw) scratchCanvas.width = sw;
@@ -398,7 +421,7 @@ function drawRedactedSlice(targetCtx, item, prefs, drawSelection, selectedBox, d
       w: r.w * fullToSrcX,
       h: (ry1 - ry0) * fullToSrcY
     };
-    applyMaskRect(targetCtx, img.canvas, dx, dy, dw, dh, srcRect, prefs);
+    applyMaskRect(targetCtx, img.canvas, dx, dy, dw, dh, srcRect, prefs, w);
 
     if (drawSelection && r.isManual && selectedBox &&
         selectedBox.imgIdx === item.imgIdx && selectedBox.boxIdx === r.boxIdx) {
@@ -740,6 +763,12 @@ function syncControlsFromState() {
   el('outSplit').classList.toggle('is-active', p.exportMode === 'split');
   el('outSplit').setAttribute('aria-pressed', String(p.exportMode === 'split'));
 
+  const advMeta = el('exportAdvancedMeta');
+  if (advMeta) {
+    const modeLabel = p.exportMode === 'split' ? t('outSplit') : t('outSingle');
+    advMeta.textContent = p.maxWidth + 'px · ' + modeLabel;
+  }
+
   el('modeScroll').classList.toggle('is-active', state.toolMode === 'scroll');
   el('modeScroll').setAttribute('aria-pressed', String(state.toolMode === 'scroll'));
   el('modeDraw').classList.toggle('is-active', state.toolMode === 'draw');
@@ -815,15 +844,22 @@ function makeCropControl(labelText, imgIdx, field, onUpdate) {
 }
 
 function renderLists() {
-  const list = el('imageList');
-  const seamList = el('seamEditorList');
-  list.replaceChildren();
-  seamList.replaceChildren();
+  const flow = el('seamFlow');
+  flow.replaceChildren();
   if (!state.images.length) return;
 
+  const isMulti = state.images.length > 1;
+  el('showGuidesRow').hidden = !isMulti;
+  el('seamNote').hidden = !isMulti;
+
+  const refresh = () => { schedulePreview(); updateExportMeta(); };
+
   state.images.forEach((img, idx) => {
-    const li = document.createElement('li');
-    li.className = 'img-item';
+    const card = document.createElement('div');
+    card.className = 'img-card';
+
+    const head = document.createElement('div');
+    head.className = 'img-card-head';
 
     const meta = document.createElement('div');
     meta.className = 'img-item-meta';
@@ -846,33 +882,36 @@ function renderLists() {
     const actions = document.createElement('div');
     actions.className = 'img-item-actions';
 
-    const up = document.createElement('button');
-    up.type = 'button';
-    up.className = 'mini-btn';
-    up.textContent = '↑';
-    up.disabled = idx === 0;
-    up.setAttribute('aria-label', t('moveUp') + ' #' + (idx + 1));
-    up.onclick = () => {
-      if (idx === 0) return;
-      pushUndo();
-      [state.images[idx - 1], state.images[idx]] = [state.images[idx], state.images[idx - 1]];
-      state.selectedBox = null;
-      renderAll();
-    };
+    if (isMulti) {
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'mini-btn';
+      up.textContent = '↑';
+      up.disabled = idx === 0;
+      up.setAttribute('aria-label', t('moveUp') + ' #' + (idx + 1));
+      up.onclick = () => {
+        if (idx === 0) return;
+        pushUndo();
+        [state.images[idx - 1], state.images[idx]] = [state.images[idx], state.images[idx - 1]];
+        state.selectedBox = null;
+        renderAll();
+      };
 
-    const down = document.createElement('button');
-    down.type = 'button';
-    down.className = 'mini-btn';
-    down.textContent = '↓';
-    down.disabled = idx === state.images.length - 1;
-    down.setAttribute('aria-label', t('moveDown') + ' #' + (idx + 1));
-    down.onclick = () => {
-      if (idx >= state.images.length - 1) return;
-      pushUndo();
-      [state.images[idx], state.images[idx + 1]] = [state.images[idx + 1], state.images[idx]];
-      state.selectedBox = null;
-      renderAll();
-    };
+      const down = document.createElement('button');
+      down.type = 'button';
+      down.className = 'mini-btn';
+      down.textContent = '↓';
+      down.disabled = idx === state.images.length - 1;
+      down.setAttribute('aria-label', t('moveDown') + ' #' + (idx + 1));
+      down.onclick = () => {
+        if (idx >= state.images.length - 1) return;
+        pushUndo();
+        [state.images[idx], state.images[idx + 1]] = [state.images[idx + 1], state.images[idx]];
+        state.selectedBox = null;
+        renderAll();
+      };
+      actions.append(up, down);
+    }
 
     const del = document.createElement('button');
     del.type = 'button';
@@ -886,46 +925,56 @@ function renderLists() {
       renderAll();
     };
 
-    actions.append(up, down, del);
-    li.append(meta, actions);
-    list.append(li);
+    actions.append(del);
+    head.append(meta, actions);
+    card.append(head);
+
+    // Outer edge trims live inside the first / last card as compact collapsible controls
+    if (idx === 0) {
+      const topDet = document.createElement('details');
+      topDet.className = 'edge-crop-details';
+      if (img.cropTop > 0) topDet.open = true;
+      const sum = document.createElement('summary');
+      sum.textContent = t('singleTopLabel');
+      const body = document.createElement('div');
+      body.className = 'edge-crop-body';
+      body.append(makeCropControl(t('cropTop'), 0, 'cropTop', refresh));
+      topDet.append(sum, body);
+      card.append(topDet);
+    }
+
+    if (idx === state.images.length - 1) {
+      const botDet = document.createElement('details');
+      botDet.className = 'edge-crop-details';
+      if (img.cropBottom > 0) botDet.open = true;
+      const sum = document.createElement('summary');
+      sum.textContent = t('singleBottomLabel', { n: idx + 1 });
+      const body = document.createElement('div');
+      body.className = 'edge-crop-body';
+      body.append(makeCropControl(t('cropBottom'), idx, 'cropBottom', refresh));
+      botDet.append(sum, body);
+      card.append(botDet);
+    }
+
+    flow.append(card);
+
+    // Pairwise seam card directly between image idx and idx+1
+    if (idx < state.images.length - 1) {
+      const seam = document.createElement('details');
+      seam.className = 'seam-card';
+      seam.open = true;
+      const sum = document.createElement('summary');
+      sum.textContent = t('seamLabel', { a: idx + 1, b: idx + 2 });
+      const body = document.createElement('div');
+      body.className = 'seam-card-body';
+      body.append(
+        makeCropControl('#' + (idx + 1) + ' ' + t('cropBottom'), idx, 'cropBottom', refresh),
+        makeCropControl('#' + (idx + 2) + ' ' + t('cropTop'), idx + 1, 'cropTop', refresh)
+      );
+      seam.append(sum, body);
+      flow.append(seam);
+    }
   });
-
-  const refresh = () => { schedulePreview(); updateExportMeta(); };
-
-  // First image top crop
-  const topCard = document.createElement('div');
-  topCard.className = 'seam-card';
-  const topTitle = document.createElement('div');
-  topTitle.className = 'seam-card-title';
-  topTitle.textContent = t('singleTopLabel');
-  topCard.append(topTitle, makeCropControl(t('cropTop'), 0, 'cropTop', refresh));
-  seamList.append(topCard);
-
-  // Pairwise seams
-  for (let i = 0; i < state.images.length - 1; i++) {
-    const card = document.createElement('div');
-    card.className = 'seam-card';
-    const title = document.createElement('div');
-    title.className = 'seam-card-title';
-    title.textContent = t('seamLabel', { a: i + 1, b: i + 2 });
-    card.append(
-      title,
-      makeCropControl('#' + (i + 1) + ' ' + t('cropBottom'), i, 'cropBottom', refresh),
-      makeCropControl('#' + (i + 2) + ' ' + t('cropTop'), i + 1, 'cropTop', refresh)
-    );
-    seamList.append(card);
-  }
-
-  // Last image bottom crop
-  const lastIdx = state.images.length - 1;
-  const botCard = document.createElement('div');
-  botCard.className = 'seam-card';
-  const botTitle = document.createElement('div');
-  botTitle.className = 'seam-card-title';
-  botTitle.textContent = t('singleBottomLabel', { n: lastIdx + 1 });
-  botCard.append(botTitle, makeCropControl(t('cropBottom'), lastIdx, 'cropBottom', refresh));
-  seamList.append(botCard);
 }
 
 function renderAll() {
@@ -1016,6 +1065,10 @@ async function ingestFiles(fileList) {
   }
   if (added.length) {
     pushUndo();
+    if (state.isSampleSession) {
+      state.isSampleSession = false;
+      state.prefs = loadPrefs();
+    }
     state.images.push(...added);
     renderAll();
   }
@@ -1153,6 +1206,7 @@ function buildSampleImage(partIndex, isZh) {
 function loadSampleChat() {
   const isZh = currentLang().startsWith('zh');
   pushUndo();
+  state.isSampleSession = true;
   state.images = [
     buildSampleImage(0, isZh),
     buildSampleImage(1, isZh),
@@ -1163,7 +1217,6 @@ function loadSampleChat() {
   state.prefs.headerAll = true;
   state.prefs.maskStyle = 'mosaic';
   state.selectedBox = null;
-  savePrefs();
   renderAll();
   showToast(t('toastSampleLoaded'));
 }
@@ -1221,6 +1274,7 @@ async function exportPng() {
   try {
     const stamp = timestampSlug();
     for (let i = 0; i < plan.slices.length; i++) {
+      if (i > 0) await new Promise(r => setTimeout(r, 220));
       const blob = await renderSliceToBlob(plan.slices[i], plan.outW);
       const name = plan.slices.length === 1
         ? 'chat-blur-' + stamp + '.png'
@@ -1285,7 +1339,7 @@ fileInput.onchange = async () => {
   fileInput.value = '';
 };
 
-// Drag-and-drop import on empty state
+// Drag-and-drop import on both empty state and active editor
 const dropZone = el('dropZone');
 dropZone.addEventListener('dragover', ev => {
   ev.preventDefault();
@@ -1296,6 +1350,48 @@ dropZone.addEventListener('drop', async ev => {
   ev.preventDefault();
   dropZone.classList.remove('is-dragover');
   if (ev.dataTransfer?.files?.length) await ingestFiles(ev.dataTransfer.files);
+});
+
+const editorLayout = el('editorLayout');
+editorLayout.addEventListener('dragover', ev => {
+  if (!ev.dataTransfer?.types?.includes('Files')) return;
+  ev.preventDefault();
+  editorLayout.classList.add('is-dragover');
+});
+editorLayout.addEventListener('dragleave', ev => {
+  if (ev.relatedTarget && editorLayout.contains(ev.relatedTarget)) return;
+  editorLayout.classList.remove('is-dragover');
+});
+editorLayout.addEventListener('drop', async ev => {
+  editorLayout.classList.remove('is-dragover');
+  if (!ev.dataTransfer?.files?.length) return;
+  ev.preventDefault();
+  await ingestFiles(ev.dataTransfer.files);
+});
+
+// Clipboard paste import (Ctrl+V / Cmd+V)
+document.addEventListener('paste', async ev => {
+  if (dialog.open) return;
+  const cd = ev.clipboardData;
+  if (!cd) return;
+  const files = [];
+  if (cd.items) {
+    for (const item of cd.items) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+  }
+  if (!files.length && cd.files?.length) {
+    for (const f of cd.files) {
+      if (f.type && f.type.startsWith('image/')) files.push(f);
+    }
+  }
+  if (files.length) {
+    ev.preventDefault();
+    await ingestFiles(files);
+  }
 });
 
 // Interaction mode toggle
@@ -1330,30 +1426,46 @@ el('clearBoxesBtn').onclick = () => {
   schedulePreview();
 };
 
-// Mask style & options
+// Mask style & options (all wired to Undo)
+function bindSliderUndo(sliderEl, onInput) {
+  let pushed = false;
+  sliderEl.addEventListener('pointerdown', () => { pushed = false; });
+  sliderEl.addEventListener('keydown', () => { pushed = false; });
+  sliderEl.addEventListener('input', () => {
+    if (!pushed) { pushUndo(); pushed = true; }
+    onInput();
+  });
+}
+
 el('styleMosaic').onclick = () => {
+  if (state.prefs.maskStyle === 'mosaic') return;
+  pushUndo();
   state.prefs.maskStyle = 'mosaic';
   savePrefs();
   syncControlsFromState();
   schedulePreview();
 };
 el('styleSolid').onclick = () => {
+  if (state.prefs.maskStyle === 'solid') return;
+  pushUndo();
   state.prefs.maskStyle = 'solid';
   savePrefs();
   syncControlsFromState();
   schedulePreview();
 };
 
-el('maskSizeRange').oninput = () => {
+bindSliderUndo(el('maskSizeRange'), () => {
   state.prefs.mosaicSize = Math.round(clamp(el('maskSizeRange').value, 6, 32, 14));
   el('maskSizeVal').textContent = state.prefs.mosaicSize + ' px';
   savePrefs();
   schedulePreview();
-};
+});
 
 for (const id of ['colorSlate', 'colorInk', 'colorPaper', 'colorPine']) {
   const btn = el(id);
   btn.onclick = () => {
+    if (state.prefs.solidColor === btn.dataset.color) return;
+    pushUndo();
     state.prefs.solidColor = btn.dataset.color;
     savePrefs();
     syncControlsFromState();
@@ -1361,23 +1473,24 @@ for (const id of ['colorSlate', 'colorInk', 'colorPaper', 'colorPine']) {
   };
 }
 
-el('avatarRange').oninput = () => {
+bindSliderUndo(el('avatarRange'), () => {
   const v = Math.round(clamp(el('avatarRange').value, 0, 28, 0) * 2) / 2;
   state.prefs.avatarPct = v;
   el('avatarVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
   savePrefs();
   schedulePreview();
-};
+});
 
-el('headerRange').oninput = () => {
+bindSliderUndo(el('headerRange'), () => {
   const v = Math.round(clamp(el('headerRange').value, 0, 22, 0) * 2) / 2;
   state.prefs.headerPct = v;
   el('headerVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
   savePrefs();
   schedulePreview();
-};
+});
 
 el('headerAllChk').onchange = () => {
+  pushUndo();
   state.prefs.headerAll = el('headerAllChk').checked;
   savePrefs();
   schedulePreview();
@@ -1418,11 +1531,15 @@ el('outSplit').onclick = () => {
   updateExportMeta();
 };
 
-// Clear all workspace (keeps Undo available for accidental clicks)
+// Clear all workspace (keeps Undo available for accidental clicks; restores real user prefs if leaving sample)
 el('resetAllBtn').onclick = () => {
   if (!state.images.length) return;
   if (!confirm(t('confirmClear'))) return;
   pushUndo();
+  if (state.isSampleSession) {
+    state.isSampleSession = false;
+    state.prefs = loadPrefs();
+  }
   state.images = [];
   state.selectedBox = null;
   state.draftBox = null;
@@ -1455,6 +1572,19 @@ document.addEventListener('keydown', ev => {
     if (state.undoStack.length) {
       ev.preventDefault();
       undo();
+    }
+    return;
+  }
+  if ((ev.key === 'Delete' || ev.key === 'Backspace') && !inField && !dialog.open && state.selectedBox) {
+    const sel = state.selectedBox;
+    if (state.images[sel.imgIdx]?.boxes[sel.boxIdx]) {
+      ev.preventDefault();
+      pushUndo();
+      state.images[sel.imgIdx].boxes.splice(sel.boxIdx, 1);
+      state.selectedBox = null;
+      updateBoxBar();
+      updateBoxSummary();
+      schedulePreview();
     }
     return;
   }

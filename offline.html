@@ -192,9 +192,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-block { width: 100%; }
 
 .chip-btn {
-  min-height: 36px;
+  min-height: 44px;
   min-width: auto;
-  padding: 4px 12px;
+  padding: 6px 14px;
   font-size: 0.86rem;
   font-weight: 600;
   background: var(--surface);
@@ -284,6 +284,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   display: flex;
   flex-direction: column;
   gap: 10px;
+  position: sticky;
+  top: 14px;
+  align-self: start;
+}
+
+.editor-layout.is-dragover .canvas-stage {
+  border-color: var(--accent);
+  background: #eff3ef;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .canvas-toolbar {
@@ -321,7 +330,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   min-width: 0;
   padding: 6px 10px;
   border-radius: 8px;
@@ -351,7 +360,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 10px;
   border-radius: 8px;
   background: var(--surface-alt);
@@ -369,8 +378,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-height: 300px;
-  max-height: 76dvh;
+  min-height: 280px;
+  max-height: calc(100dvh - 150px);
   overflow: auto;
 }
 
@@ -553,30 +562,34 @@ input[type="range"] {
   gap: 8px;
 }
 
-/* Image list & seam editors */
-.image-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* Merged image & seam flow */
+.seam-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.img-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.img-item {
+.img-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 6px 8px;
+  flex-wrap: wrap;
 }
 
 .img-item-meta {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 110px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -606,13 +619,14 @@ input[type="range"] {
 
 .img-item-actions {
   display: inline-flex;
+  align-items: center;
   gap: 4px;
   flex-shrink: 0;
 }
 
 .mini-btn {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 6px;
   border-radius: 8px;
   background: var(--surface);
@@ -620,39 +634,82 @@ input[type="range"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.85rem;
+  font-size: 0.92rem;
+  font-weight: 600;
 }
 
-.mini-btn.danger { color: var(--danger); }
+.mini-btn.danger {
+  color: var(--danger);
+  margin-inline-start: 8px;
+  border-color: #d6b6b2;
+}
 
-.seam-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.edge-crop-details {
   border-top: 1px solid var(--line);
-  padding-top: 10px;
+  padding-top: 6px;
 }
 
-.seam-editor-list {
+.edge-crop-details summary {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  list-style: none;
+  cursor: pointer;
 }
 
-.seam-card {
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px;
+.edge-crop-details summary::-webkit-details-marker { display: none; }
+.edge-crop-details summary::before {
+  content: '▸';
+  margin-inline-end: 6px;
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.edge-crop-details[open] summary::before { transform: rotate(90deg); }
+
+.edge-crop-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding-top: 4px;
 }
 
-.seam-card-title {
+.seam-card {
+  background: var(--surface-alt);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  padding: 6px 10px 10px;
+}
+
+.seam-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--accent);
+  list-style: none;
+  cursor: pointer;
+}
+
+.seam-card summary::-webkit-details-marker { display: none; }
+.seam-card summary::before {
+  content: '▸';
+  margin-inline-end: 6px;
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.seam-card[open] summary::before { transform: rotate(90deg); }
+
+.seam-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
 }
 
 .crop-row {
@@ -676,17 +733,57 @@ input[type="range"] {
 }
 
 .nudge-btn {
-  min-width: 34px;
-  min-height: 32px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 6px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   border: 1px solid var(--line);
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   font-weight: 600;
 }
 
 /* Export section */
+.export-advanced {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+
+.export-advanced-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  list-style: none;
+  cursor: pointer;
+}
+
+.export-advanced-summary::-webkit-details-marker { display: none; }
+.export-advanced-summary::before {
+  content: '▸';
+  margin-inline-end: 4px;
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.export-advanced[open] .export-advanced-summary::before { transform: rotate(90deg); }
+
+.advanced-meta {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--accent);
+  margin-inline-start: auto;
+}
+
+.export-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
 .export-meta {
   background: var(--bg);
   border: 1px solid var(--line);
@@ -721,12 +818,15 @@ input[type="range"] {
   justify-content: flex-end;
 }
 
-/* Toast & error bar */
+/* Toast & error bar (R098 Top Layer via Popover API) */
 .toast {
   position: fixed;
+  inset: auto;
   left: 50%;
   bottom: max(20px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
+  margin: 0;
+  border: 0;
   background: var(--ink);
   color: var(--surface);
   padding: 10px 18px;
@@ -851,14 +951,29 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 #pastVersions a:active { opacity: 0.72; }
 
-/* Mobile single-column tabbed workspace */
+/* Mobile single-column tabbed workspace with pinned top preview */
 @media (max-width: 919px) {
   .editor-layout {
     grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .preview-pane {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    background: var(--bg);
+    padding-top: 4px;
+    padding-bottom: 6px;
+    gap: 6px;
+    border-bottom: 1px solid var(--line);
   }
   .canvas-stage {
-    max-height: 52dvh;
-    padding: 10px;
+    min-height: 180px;
+    max-height: 40dvh;
+    padding: 8px;
+  }
+  .canvas-hint {
+    font-size: 0.8rem;
   }
   .mobile-tabs {
     display: grid;
@@ -1065,49 +1180,26 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
             </div>
           </section>
 
-          <!-- Panel 2: Order & Seam Cropping -->
+          <!-- Panel 2: Order & Seam Cropping (merged card flow) -->
           <section id="panelSeam" class="ctrl-panel" role="tabpanel" aria-labelledby="tabSeam">
             <h2 class="panel-title" data-text="seamTitle">Order &amp; Overlap Seams</h2>
 
-            <ul id="imageList" class="image-list" aria-label="Screenshot list"></ul>
+            <p id="seamNote" class="panel-note" data-text="seamNote">Trim overlapping bars and duplicate messages. Dotted guides never appear in the exported PNG.</p>
+            <label id="showGuidesRow" class="toggle-row" for="showGuidesChk">
+              <input id="showGuidesChk" type="checkbox" checked>
+              <span data-text="showGuides">Show seam guides in preview</span>
+            </label>
 
-            <div id="seamControls" class="seam-controls">
-              <p class="panel-note" data-text="seamNote">Trim overlapping bars and duplicate messages. Dotted guides never appear in the exported PNG.</p>
-              <label class="toggle-row" for="showGuidesChk">
-                <input id="showGuidesChk" type="checkbox" checked>
-                <span data-text="showGuides">Show seam guides in preview</span>
-              </label>
-              <div id="seamEditorList" class="seam-editor-list"></div>
-              <div class="inline-actions">
-                <button id="resetCropsBtn" type="button" class="btn btn-ghost btn-sm" data-text="resetCrops">Reset all trims</button>
-              </div>
+            <div id="seamFlow" class="seam-flow" aria-label="Screenshot list and seams"></div>
+
+            <div class="inline-actions">
+              <button id="resetCropsBtn" type="button" class="btn btn-ghost btn-sm" data-text="resetCrops">Reset all trims</button>
             </div>
           </section>
 
           <!-- Panel 3: Safe Export & Reset -->
           <section id="panelExport" class="ctrl-panel" role="tabpanel" aria-labelledby="tabExport">
             <h2 class="panel-title" data-text="exportTitle">Export PNG</h2>
-
-            <div class="control-group">
-              <div class="label-row">
-                <span data-text="maxWidthLabel">Max width</span>
-              </div>
-              <div class="seg-row" role="group" aria-label="Maximum output width">
-                <button id="width720" type="button" class="seg-btn" aria-pressed="false" dir="ltr">720px</button>
-                <button id="width1080" type="button" class="seg-btn is-active" aria-pressed="true" dir="ltr">1080px</button>
-                <button id="width1440" type="button" class="seg-btn" aria-pressed="false" dir="ltr">1440px</button>
-              </div>
-            </div>
-
-            <div class="control-group">
-              <div class="label-row">
-                <span data-text="outputMode">Long image mode</span>
-              </div>
-              <div class="seg-row" role="group" aria-label="Long image export mode">
-                <button id="outSingle" type="button" class="seg-btn is-active" aria-pressed="true" data-text="outSingle">Single PNG</button>
-                <button id="outSplit" type="button" class="seg-btn" aria-pressed="false" data-text="outSplit">Auto-split</button>
-              </div>
-            </div>
 
             <div id="exportMeta" class="export-meta" role="status" aria-live="polite">
               <span id="exportDim" class="tabular" dir="ltr">—</span>
@@ -1125,6 +1217,35 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
               </button>
             </div>
 
+            <details id="exportAdvanced" class="export-advanced">
+              <summary class="export-advanced-summary">
+                <span data-text="exportAdvanced">Advanced export options</span>
+                <span id="exportAdvancedMeta" class="advanced-meta tabular" dir="ltr">1080px</span>
+              </summary>
+              <div class="export-advanced-body">
+                <div class="control-group">
+                  <div class="label-row">
+                    <span data-text="maxWidthLabel">Max width</span>
+                  </div>
+                  <div class="seg-row" role="group" aria-label="Maximum output width">
+                    <button id="width720" type="button" class="seg-btn" aria-pressed="false" dir="ltr">720px</button>
+                    <button id="width1080" type="button" class="seg-btn is-active" aria-pressed="true" dir="ltr">1080px</button>
+                    <button id="width1440" type="button" class="seg-btn" aria-pressed="false" dir="ltr">1440px</button>
+                  </div>
+                </div>
+
+                <div class="control-group">
+                  <div class="label-row">
+                    <span data-text="outputMode">Long image mode</span>
+                  </div>
+                  <div class="seg-row" role="group" aria-label="Long image export mode">
+                    <button id="outSingle" type="button" class="seg-btn is-active" aria-pressed="true" data-text="outSingle">Single PNG</button>
+                    <button id="outSplit" type="button" class="seg-btn" aria-pressed="false" data-text="outSplit">Auto-split</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+
             <div class="danger-zone">
               <button id="resetAllBtn" type="button" class="btn btn-danger-ghost btn-sm" data-text="clear">Clear all</button>
             </div>
@@ -1136,8 +1257,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     </main>
   </div>
 
-  <!-- Non-shifting floating toast -->
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <!-- Non-shifting Top Layer floating toast (R098) -->
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" hidden></div>
 
   <!-- Global error escape hatch -->
   <div id="errorBar" class="error-bar" role="alert" hidden>
@@ -1196,7 +1317,7 @@ SOFTWARE.</pre></details>
     </footer>
   </dialog>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1263,6 +1384,7 @@ const messages = {
     "showGuides": "Show seam guides in preview",
     "resetCrops": "Reset all trims",
     "exportTitle": "Export PNG",
+    "exportAdvanced": "Advanced export options",
     "maxWidthLabel": "Max width",
     "outputMode": "Long image mode",
     "outSingle": "Single PNG",
@@ -1368,6 +1490,7 @@ const messages = {
     "showGuides": "預覽時顯示接縫虛線",
     "resetCrops": "重設所有裁切",
     "exportTitle": "匯出長圖 PNG",
+    "exportAdvanced": "進階輸出選項",
     "maxWidthLabel": "輸出寬度上限",
     "outputMode": "長圖輸出模式",
     "outSingle": "單張長圖",
@@ -1473,6 +1596,7 @@ const messages = {
     "showGuides": "预览时显示接缝虚线",
     "resetCrops": "重置所有裁切",
     "exportTitle": "导出长图 PNG",
+    "exportAdvanced": "高级导出选项",
     "maxWidthLabel": "输出宽度上限",
     "outputMode": "长图输出模式",
     "outSingle": "单张长图",
@@ -1578,6 +1702,7 @@ const messages = {
     "showGuides": "つなぎ線を表示",
     "resetCrops": "トリミングをリセット",
     "exportTitle": "PNG書き出し",
+    "exportAdvanced": "詳細な書き出し設定",
     "maxWidthLabel": "最大幅",
     "outputMode": "出力モード",
     "outSingle": "1枚に結合",
@@ -1683,6 +1808,7 @@ const messages = {
     "showGuides": "이음새 가이드 표시",
     "resetCrops": "자르기 초기화",
     "exportTitle": "PNG 저장",
+    "exportAdvanced": "고급 내보내기 옵션",
     "maxWidthLabel": "최대 너비",
     "outputMode": "출력 모드",
     "outSingle": "한 장으로",
@@ -1788,6 +1914,7 @@ const messages = {
     "showGuides": "Mostrar líneas guía",
     "resetCrops": "Restablecer recortes",
     "exportTitle": "Exportar PNG",
+    "exportAdvanced": "Opciones avanzadas de exportación",
     "maxWidthLabel": "Ancho máximo",
     "outputMode": "Modo de salida",
     "outSingle": "Un PNG",
@@ -1893,6 +2020,7 @@ const messages = {
     "showGuides": "Mostrar linhas guia",
     "resetCrops": "Redefinir cortes",
     "exportTitle": "Exportar PNG",
+    "exportAdvanced": "Opções avançadas de exportação",
     "maxWidthLabel": "Largura máxima",
     "outputMode": "Modo de saída",
     "outSingle": "PNG único",
@@ -1998,6 +2126,7 @@ const messages = {
     "showGuides": "Afficher les repères",
     "resetCrops": "Réinitialiser les coupes",
     "exportTitle": "Exporter PNG",
+    "exportAdvanced": "Options d'exportation avancées",
     "maxWidthLabel": "Largeur max.",
     "outputMode": "Mode d’export",
     "outSingle": "PNG unique",
@@ -2103,6 +2232,7 @@ const messages = {
     "showGuides": "Hilfslinien anzeigen",
     "resetCrops": "Schnitte zurücksetzen",
     "exportTitle": "PNG exportieren",
+    "exportAdvanced": "Erweiterte Exportoptionen",
     "maxWidthLabel": "Maximale Breite",
     "outputMode": "Ausgabemodus",
     "outSingle": "Einzel-PNG",
@@ -2208,6 +2338,7 @@ const messages = {
     "showGuides": "Mostra linee guida",
     "resetCrops": "Azzera ritagli",
     "exportTitle": "Esporta PNG",
+    "exportAdvanced": "Opzioni di esportazione avanzate",
     "maxWidthLabel": "Larghezza max.",
     "outputMode": "Modalità output",
     "outSingle": "PNG unico",
@@ -2313,6 +2444,7 @@ const messages = {
     "showGuides": "Показывать линии стыка",
     "resetCrops": "Сбросить обрезку",
     "exportTitle": "Экспорт PNG",
+    "exportAdvanced": "Дополнительные параметры экспорта",
     "maxWidthLabel": "Макс. ширина",
     "outputMode": "Режим вывода",
     "outSingle": "Один PNG",
@@ -2418,6 +2550,7 @@ const messages = {
     "showGuides": "Kılavuzları göster",
     "resetCrops": "Kırpmaları sıfırla",
     "exportTitle": "PNG Dışa Aktar",
+    "exportAdvanced": "Gelişmiş dışa aktarma seçenekleri",
     "maxWidthLabel": "Maks. genişlik",
     "outputMode": "Çıktı modu",
     "outSingle": "Tek PNG",
@@ -2523,6 +2656,7 @@ const messages = {
     "showGuides": "إظهار خطوط التوجيه",
     "resetCrops": "إعادة ضبط القص",
     "exportTitle": "تصدير PNG",
+    "exportAdvanced": "خيارات التصدير المتقدمة",
     "maxWidthLabel": "أقصى عرض",
     "outputMode": "وضع الإخراج",
     "outSingle": "صورة واحدة",
@@ -2628,6 +2762,7 @@ const messages = {
     "showGuides": "गाइड लाइन दिखाएँ",
     "resetCrops": "क्रॉप रीसेट",
     "exportTitle": "PNG निर्यात",
+    "exportAdvanced": "उन्नत निर्यात विकल्प",
     "maxWidthLabel": "अधिकतम चौड़ाई",
     "outputMode": "आउटपुट मोड",
     "outSingle": "एक PNG",
@@ -2733,6 +2868,7 @@ const messages = {
     "showGuides": "গাইড লাইন দেখান",
     "resetCrops": "কাটা রিসেট",
     "exportTitle": "PNG রপ্তানি",
+    "exportAdvanced": "উন্নत এক্সপোর্ট বিকল্প",
     "maxWidthLabel": "সর্বোচ্চ প্রস্থ",
     "outputMode": "আউটপুট মোড",
     "outSingle": "একটি PNG",
@@ -2838,6 +2974,7 @@ const messages = {
     "showGuides": "Tampilkan garis bantu",
     "resetCrops": "Reset potongan",
     "exportTitle": "Ekspor PNG",
+    "exportAdvanced": "Opsi ekspor lanjutan",
     "maxWidthLabel": "Lebar maks.",
     "outputMode": "Mode ekspor",
     "outSingle": "Satu PNG",
@@ -2943,6 +3080,7 @@ const messages = {
     "showGuides": "Hiện đường nối",
     "resetCrops": "Đặt lại cắt",
     "exportTitle": "Xuất PNG",
+    "exportAdvanced": "Tùy chọn xuất nâng cao",
     "maxWidthLabel": "Chiều rộng tối đa",
     "outputMode": "Chế độ xuất",
     "outSingle": "Một PNG",
@@ -3048,6 +3186,7 @@ const messages = {
     "showGuides": "แสดงเส้นรอยต่อ",
     "resetCrops": "รีเซ็ตการตัด",
     "exportTitle": "ส่งออก PNG",
+    "exportAdvanced": "ตัวเลือกการส่งออกขั้นสูง",
     "maxWidthLabel": "ความกว้างสูงสุด",
     "outputMode": "โหมดส่งออก",
     "outSingle": "PNG เดียว",
@@ -3205,6 +3344,7 @@ function loadPrefs() {
 }
 
 function savePrefs() {
+  if (state.isSampleSession) return;
   try {
     localStorage.setItem(PREF_KEY, JSON.stringify({ ...state.prefs, schemaVersion: SCHEMA_VERSION }));
   } catch {}
@@ -3214,6 +3354,7 @@ function savePrefs() {
 let nextImgId = 1;
 const state = {
   prefs: loadPrefs(),
+  isSampleSession: false,
   images: [], // [{ id, name, w, h, canvas, thumbUrl, cropTop, cropBottom, boxes: [{x,y,w,h}] }]
   toolMode: 'scroll', // 'scroll' | 'draw'
   selectedBox: null,  // { imgIdx, boxIdx }
@@ -3231,6 +3372,7 @@ function hasActiveWork() {
 function snapshotState() {
   return {
     prefs: { ...state.prefs },
+    isSampleSession: state.isSampleSession,
     images: state.images.map(img => ({
       ref: img,
       cropTop: img.cropTop,
@@ -3250,6 +3392,7 @@ function undo() {
   const prev = state.undoStack.pop();
   if (!prev) return;
   state.prefs = { ...DEFAULT_PREFS, ...prev.prefs };
+  state.isSampleSession = Boolean(prev.isSampleSession);
   state.images = prev.images.map(entry => {
     entry.ref.cropTop = entry.cropTop;
     entry.ref.cropBottom = entry.cropBottom;
@@ -3264,14 +3407,25 @@ function undo() {
   showToast(t('toastUndone'));
 }
 
-// --- Toast ---
+// --- Toast (R098 Top Layer via Popover API with safe fallback) ---
 let toastTimer = null;
 function showToast(msg) {
   const node = el('toast');
   node.textContent = msg;
   node.hidden = false;
+  if (typeof node.showPopover === 'function') {
+    try {
+      if (node.matches(':popover-open')) node.hidePopover();
+      node.showPopover();
+    } catch {}
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { node.hidden = true; }, 1900);
+  toastTimer = setTimeout(() => {
+    if (typeof node.hidePopover === 'function') {
+      try { node.hidePopover(); } catch {}
+    }
+    node.hidden = true;
+  }, 1900);
 }
 
 // --- Translation ---
@@ -3343,6 +3497,12 @@ function computeExportPlan() {
     let curH = 0;
 
     for (const seg of rawSegments) {
+      // Prefer breaking on screenshot seams so chat lines are not sliced in half
+      if (current.length && seg.visH <= maxSliceH && curH + seg.visH > maxSliceH) {
+        slices.push({ h: curH, items: current });
+        current = [];
+        curH = 0;
+      }
       let consumed = 0;
       while (consumed < seg.visH) {
         const remaining = seg.visH - consumed;
@@ -3426,15 +3586,17 @@ function computeExportPlan() {
 const scratchCanvas = document.createElement('canvas');
 const scratchCtx = scratchCanvas.getContext('2d');
 
-function applyMaskRect(targetCtx, imgCanvas, destX, destY, destW, destH, srcRect, prefs) {
+function applyMaskRect(targetCtx, imgCanvas, destX, destY, destW, destH, srcRect, prefs, canvasWidth) {
   if (destW <= 0.5 || destH <= 0.5) return;
   if (prefs.maskStyle === 'solid') {
     targetCtx.fillStyle = prefs.solidColor;
     targetCtx.fillRect(destX, destY, destW, destH);
     return;
   }
-  // True irreversible pixel mosaic via downscale + nearest-neighbor upscale
-  const block = Math.max(4, Math.round(prefs.mosaicSize));
+  // True irreversible pixel mosaic scaled proportionally to target canvas width
+  // so 1080px / 1440px exports match the 640px preview granularity identically.
+  const refWidth = canvasWidth || 640;
+  const block = Math.max(4, Math.round(prefs.mosaicSize * (refWidth / 640)));
   const sw = Math.max(1, Math.round(destW / block));
   const sh = Math.max(1, Math.round(destH / block));
   if (scratchCanvas.width !== sw) scratchCanvas.width = sw;
@@ -3515,7 +3677,7 @@ function drawRedactedSlice(targetCtx, item, prefs, drawSelection, selectedBox, d
       w: r.w * fullToSrcX,
       h: (ry1 - ry0) * fullToSrcY
     };
-    applyMaskRect(targetCtx, img.canvas, dx, dy, dw, dh, srcRect, prefs);
+    applyMaskRect(targetCtx, img.canvas, dx, dy, dw, dh, srcRect, prefs, w);
 
     if (drawSelection && r.isManual && selectedBox &&
         selectedBox.imgIdx === item.imgIdx && selectedBox.boxIdx === r.boxIdx) {
@@ -3857,6 +4019,12 @@ function syncControlsFromState() {
   el('outSplit').classList.toggle('is-active', p.exportMode === 'split');
   el('outSplit').setAttribute('aria-pressed', String(p.exportMode === 'split'));
 
+  const advMeta = el('exportAdvancedMeta');
+  if (advMeta) {
+    const modeLabel = p.exportMode === 'split' ? t('outSplit') : t('outSingle');
+    advMeta.textContent = p.maxWidth + 'px · ' + modeLabel;
+  }
+
   el('modeScroll').classList.toggle('is-active', state.toolMode === 'scroll');
   el('modeScroll').setAttribute('aria-pressed', String(state.toolMode === 'scroll'));
   el('modeDraw').classList.toggle('is-active', state.toolMode === 'draw');
@@ -3932,15 +4100,22 @@ function makeCropControl(labelText, imgIdx, field, onUpdate) {
 }
 
 function renderLists() {
-  const list = el('imageList');
-  const seamList = el('seamEditorList');
-  list.replaceChildren();
-  seamList.replaceChildren();
+  const flow = el('seamFlow');
+  flow.replaceChildren();
   if (!state.images.length) return;
 
+  const isMulti = state.images.length > 1;
+  el('showGuidesRow').hidden = !isMulti;
+  el('seamNote').hidden = !isMulti;
+
+  const refresh = () => { schedulePreview(); updateExportMeta(); };
+
   state.images.forEach((img, idx) => {
-    const li = document.createElement('li');
-    li.className = 'img-item';
+    const card = document.createElement('div');
+    card.className = 'img-card';
+
+    const head = document.createElement('div');
+    head.className = 'img-card-head';
 
     const meta = document.createElement('div');
     meta.className = 'img-item-meta';
@@ -3963,33 +4138,36 @@ function renderLists() {
     const actions = document.createElement('div');
     actions.className = 'img-item-actions';
 
-    const up = document.createElement('button');
-    up.type = 'button';
-    up.className = 'mini-btn';
-    up.textContent = '↑';
-    up.disabled = idx === 0;
-    up.setAttribute('aria-label', t('moveUp') + ' #' + (idx + 1));
-    up.onclick = () => {
-      if (idx === 0) return;
-      pushUndo();
-      [state.images[idx - 1], state.images[idx]] = [state.images[idx], state.images[idx - 1]];
-      state.selectedBox = null;
-      renderAll();
-    };
+    if (isMulti) {
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'mini-btn';
+      up.textContent = '↑';
+      up.disabled = idx === 0;
+      up.setAttribute('aria-label', t('moveUp') + ' #' + (idx + 1));
+      up.onclick = () => {
+        if (idx === 0) return;
+        pushUndo();
+        [state.images[idx - 1], state.images[idx]] = [state.images[idx], state.images[idx - 1]];
+        state.selectedBox = null;
+        renderAll();
+      };
 
-    const down = document.createElement('button');
-    down.type = 'button';
-    down.className = 'mini-btn';
-    down.textContent = '↓';
-    down.disabled = idx === state.images.length - 1;
-    down.setAttribute('aria-label', t('moveDown') + ' #' + (idx + 1));
-    down.onclick = () => {
-      if (idx >= state.images.length - 1) return;
-      pushUndo();
-      [state.images[idx], state.images[idx + 1]] = [state.images[idx + 1], state.images[idx]];
-      state.selectedBox = null;
-      renderAll();
-    };
+      const down = document.createElement('button');
+      down.type = 'button';
+      down.className = 'mini-btn';
+      down.textContent = '↓';
+      down.disabled = idx === state.images.length - 1;
+      down.setAttribute('aria-label', t('moveDown') + ' #' + (idx + 1));
+      down.onclick = () => {
+        if (idx >= state.images.length - 1) return;
+        pushUndo();
+        [state.images[idx], state.images[idx + 1]] = [state.images[idx + 1], state.images[idx]];
+        state.selectedBox = null;
+        renderAll();
+      };
+      actions.append(up, down);
+    }
 
     const del = document.createElement('button');
     del.type = 'button';
@@ -4003,46 +4181,56 @@ function renderLists() {
       renderAll();
     };
 
-    actions.append(up, down, del);
-    li.append(meta, actions);
-    list.append(li);
+    actions.append(del);
+    head.append(meta, actions);
+    card.append(head);
+
+    // Outer edge trims live inside the first / last card as compact collapsible controls
+    if (idx === 0) {
+      const topDet = document.createElement('details');
+      topDet.className = 'edge-crop-details';
+      if (img.cropTop > 0) topDet.open = true;
+      const sum = document.createElement('summary');
+      sum.textContent = t('singleTopLabel');
+      const body = document.createElement('div');
+      body.className = 'edge-crop-body';
+      body.append(makeCropControl(t('cropTop'), 0, 'cropTop', refresh));
+      topDet.append(sum, body);
+      card.append(topDet);
+    }
+
+    if (idx === state.images.length - 1) {
+      const botDet = document.createElement('details');
+      botDet.className = 'edge-crop-details';
+      if (img.cropBottom > 0) botDet.open = true;
+      const sum = document.createElement('summary');
+      sum.textContent = t('singleBottomLabel', { n: idx + 1 });
+      const body = document.createElement('div');
+      body.className = 'edge-crop-body';
+      body.append(makeCropControl(t('cropBottom'), idx, 'cropBottom', refresh));
+      botDet.append(sum, body);
+      card.append(botDet);
+    }
+
+    flow.append(card);
+
+    // Pairwise seam card directly between image idx and idx+1
+    if (idx < state.images.length - 1) {
+      const seam = document.createElement('details');
+      seam.className = 'seam-card';
+      seam.open = true;
+      const sum = document.createElement('summary');
+      sum.textContent = t('seamLabel', { a: idx + 1, b: idx + 2 });
+      const body = document.createElement('div');
+      body.className = 'seam-card-body';
+      body.append(
+        makeCropControl('#' + (idx + 1) + ' ' + t('cropBottom'), idx, 'cropBottom', refresh),
+        makeCropControl('#' + (idx + 2) + ' ' + t('cropTop'), idx + 1, 'cropTop', refresh)
+      );
+      seam.append(sum, body);
+      flow.append(seam);
+    }
   });
-
-  const refresh = () => { schedulePreview(); updateExportMeta(); };
-
-  // First image top crop
-  const topCard = document.createElement('div');
-  topCard.className = 'seam-card';
-  const topTitle = document.createElement('div');
-  topTitle.className = 'seam-card-title';
-  topTitle.textContent = t('singleTopLabel');
-  topCard.append(topTitle, makeCropControl(t('cropTop'), 0, 'cropTop', refresh));
-  seamList.append(topCard);
-
-  // Pairwise seams
-  for (let i = 0; i < state.images.length - 1; i++) {
-    const card = document.createElement('div');
-    card.className = 'seam-card';
-    const title = document.createElement('div');
-    title.className = 'seam-card-title';
-    title.textContent = t('seamLabel', { a: i + 1, b: i + 2 });
-    card.append(
-      title,
-      makeCropControl('#' + (i + 1) + ' ' + t('cropBottom'), i, 'cropBottom', refresh),
-      makeCropControl('#' + (i + 2) + ' ' + t('cropTop'), i + 1, 'cropTop', refresh)
-    );
-    seamList.append(card);
-  }
-
-  // Last image bottom crop
-  const lastIdx = state.images.length - 1;
-  const botCard = document.createElement('div');
-  botCard.className = 'seam-card';
-  const botTitle = document.createElement('div');
-  botTitle.className = 'seam-card-title';
-  botTitle.textContent = t('singleBottomLabel', { n: lastIdx + 1 });
-  botCard.append(botTitle, makeCropControl(t('cropBottom'), lastIdx, 'cropBottom', refresh));
-  seamList.append(botCard);
 }
 
 function renderAll() {
@@ -4133,6 +4321,10 @@ async function ingestFiles(fileList) {
   }
   if (added.length) {
     pushUndo();
+    if (state.isSampleSession) {
+      state.isSampleSession = false;
+      state.prefs = loadPrefs();
+    }
     state.images.push(...added);
     renderAll();
   }
@@ -4270,6 +4462,7 @@ function buildSampleImage(partIndex, isZh) {
 function loadSampleChat() {
   const isZh = currentLang().startsWith('zh');
   pushUndo();
+  state.isSampleSession = true;
   state.images = [
     buildSampleImage(0, isZh),
     buildSampleImage(1, isZh),
@@ -4280,7 +4473,6 @@ function loadSampleChat() {
   state.prefs.headerAll = true;
   state.prefs.maskStyle = 'mosaic';
   state.selectedBox = null;
-  savePrefs();
   renderAll();
   showToast(t('toastSampleLoaded'));
 }
@@ -4338,6 +4530,7 @@ async function exportPng() {
   try {
     const stamp = timestampSlug();
     for (let i = 0; i < plan.slices.length; i++) {
+      if (i > 0) await new Promise(r => setTimeout(r, 220));
       const blob = await renderSliceToBlob(plan.slices[i], plan.outW);
       const name = plan.slices.length === 1
         ? 'chat-blur-' + stamp + '.png'
@@ -4402,7 +4595,7 @@ fileInput.onchange = async () => {
   fileInput.value = '';
 };
 
-// Drag-and-drop import on empty state
+// Drag-and-drop import on both empty state and active editor
 const dropZone = el('dropZone');
 dropZone.addEventListener('dragover', ev => {
   ev.preventDefault();
@@ -4413,6 +4606,48 @@ dropZone.addEventListener('drop', async ev => {
   ev.preventDefault();
   dropZone.classList.remove('is-dragover');
   if (ev.dataTransfer?.files?.length) await ingestFiles(ev.dataTransfer.files);
+});
+
+const editorLayout = el('editorLayout');
+editorLayout.addEventListener('dragover', ev => {
+  if (!ev.dataTransfer?.types?.includes('Files')) return;
+  ev.preventDefault();
+  editorLayout.classList.add('is-dragover');
+});
+editorLayout.addEventListener('dragleave', ev => {
+  if (ev.relatedTarget && editorLayout.contains(ev.relatedTarget)) return;
+  editorLayout.classList.remove('is-dragover');
+});
+editorLayout.addEventListener('drop', async ev => {
+  editorLayout.classList.remove('is-dragover');
+  if (!ev.dataTransfer?.files?.length) return;
+  ev.preventDefault();
+  await ingestFiles(ev.dataTransfer.files);
+});
+
+// Clipboard paste import (Ctrl+V / Cmd+V)
+document.addEventListener('paste', async ev => {
+  if (dialog.open) return;
+  const cd = ev.clipboardData;
+  if (!cd) return;
+  const files = [];
+  if (cd.items) {
+    for (const item of cd.items) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+  }
+  if (!files.length && cd.files?.length) {
+    for (const f of cd.files) {
+      if (f.type && f.type.startsWith('image/')) files.push(f);
+    }
+  }
+  if (files.length) {
+    ev.preventDefault();
+    await ingestFiles(files);
+  }
 });
 
 // Interaction mode toggle
@@ -4447,30 +4682,46 @@ el('clearBoxesBtn').onclick = () => {
   schedulePreview();
 };
 
-// Mask style & options
+// Mask style & options (all wired to Undo)
+function bindSliderUndo(sliderEl, onInput) {
+  let pushed = false;
+  sliderEl.addEventListener('pointerdown', () => { pushed = false; });
+  sliderEl.addEventListener('keydown', () => { pushed = false; });
+  sliderEl.addEventListener('input', () => {
+    if (!pushed) { pushUndo(); pushed = true; }
+    onInput();
+  });
+}
+
 el('styleMosaic').onclick = () => {
+  if (state.prefs.maskStyle === 'mosaic') return;
+  pushUndo();
   state.prefs.maskStyle = 'mosaic';
   savePrefs();
   syncControlsFromState();
   schedulePreview();
 };
 el('styleSolid').onclick = () => {
+  if (state.prefs.maskStyle === 'solid') return;
+  pushUndo();
   state.prefs.maskStyle = 'solid';
   savePrefs();
   syncControlsFromState();
   schedulePreview();
 };
 
-el('maskSizeRange').oninput = () => {
+bindSliderUndo(el('maskSizeRange'), () => {
   state.prefs.mosaicSize = Math.round(clamp(el('maskSizeRange').value, 6, 32, 14));
   el('maskSizeVal').textContent = state.prefs.mosaicSize + ' px';
   savePrefs();
   schedulePreview();
-};
+});
 
 for (const id of ['colorSlate', 'colorInk', 'colorPaper', 'colorPine']) {
   const btn = el(id);
   btn.onclick = () => {
+    if (state.prefs.solidColor === btn.dataset.color) return;
+    pushUndo();
     state.prefs.solidColor = btn.dataset.color;
     savePrefs();
     syncControlsFromState();
@@ -4478,23 +4729,24 @@ for (const id of ['colorSlate', 'colorInk', 'colorPaper', 'colorPine']) {
   };
 }
 
-el('avatarRange').oninput = () => {
+bindSliderUndo(el('avatarRange'), () => {
   const v = Math.round(clamp(el('avatarRange').value, 0, 28, 0) * 2) / 2;
   state.prefs.avatarPct = v;
   el('avatarVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
   savePrefs();
   schedulePreview();
-};
+});
 
-el('headerRange').oninput = () => {
+bindSliderUndo(el('headerRange'), () => {
   const v = Math.round(clamp(el('headerRange').value, 0, 22, 0) * 2) / 2;
   state.prefs.headerPct = v;
   el('headerVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
   savePrefs();
   schedulePreview();
-};
+});
 
 el('headerAllChk').onchange = () => {
+  pushUndo();
   state.prefs.headerAll = el('headerAllChk').checked;
   savePrefs();
   schedulePreview();
@@ -4535,11 +4787,15 @@ el('outSplit').onclick = () => {
   updateExportMeta();
 };
 
-// Clear all workspace (keeps Undo available for accidental clicks)
+// Clear all workspace (keeps Undo available for accidental clicks; restores real user prefs if leaving sample)
 el('resetAllBtn').onclick = () => {
   if (!state.images.length) return;
   if (!confirm(t('confirmClear'))) return;
   pushUndo();
+  if (state.isSampleSession) {
+    state.isSampleSession = false;
+    state.prefs = loadPrefs();
+  }
   state.images = [];
   state.selectedBox = null;
   state.draftBox = null;
@@ -4572,6 +4828,19 @@ document.addEventListener('keydown', ev => {
     if (state.undoStack.length) {
       ev.preventDefault();
       undo();
+    }
+    return;
+  }
+  if ((ev.key === 'Delete' || ev.key === 'Backspace') && !inField && !dialog.open && state.selectedBox) {
+    const sel = state.selectedBox;
+    if (state.images[sel.imgIdx]?.boxes[sel.boxIdx]) {
+      ev.preventDefault();
+      pushUndo();
+      state.images[sel.imgIdx].boxes.splice(sel.boxIdx, 1);
+      state.selectedBox = null;
+      updateBoxBar();
+      updateBoxSummary();
+      schedulePreview();
     }
     return;
   }

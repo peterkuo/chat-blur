@@ -184,49 +184,26 @@
             </div>
           </section>
 
-          <!-- Panel 2: Order & Seam Cropping -->
+          <!-- Panel 2: Order & Seam Cropping (merged card flow) -->
           <section id="panelSeam" class="ctrl-panel" role="tabpanel" aria-labelledby="tabSeam">
             <h2 class="panel-title" data-text="seamTitle">Order &amp; Overlap Seams</h2>
 
-            <ul id="imageList" class="image-list" aria-label="Screenshot list"></ul>
+            <p id="seamNote" class="panel-note" data-text="seamNote">Trim overlapping bars and duplicate messages. Dotted guides never appear in the exported PNG.</p>
+            <label id="showGuidesRow" class="toggle-row" for="showGuidesChk">
+              <input id="showGuidesChk" type="checkbox" checked>
+              <span data-text="showGuides">Show seam guides in preview</span>
+            </label>
 
-            <div id="seamControls" class="seam-controls">
-              <p class="panel-note" data-text="seamNote">Trim overlapping bars and duplicate messages. Dotted guides never appear in the exported PNG.</p>
-              <label class="toggle-row" for="showGuidesChk">
-                <input id="showGuidesChk" type="checkbox" checked>
-                <span data-text="showGuides">Show seam guides in preview</span>
-              </label>
-              <div id="seamEditorList" class="seam-editor-list"></div>
-              <div class="inline-actions">
-                <button id="resetCropsBtn" type="button" class="btn btn-ghost btn-sm" data-text="resetCrops">Reset all trims</button>
-              </div>
+            <div id="seamFlow" class="seam-flow" aria-label="Screenshot list and seams"></div>
+
+            <div class="inline-actions">
+              <button id="resetCropsBtn" type="button" class="btn btn-ghost btn-sm" data-text="resetCrops">Reset all trims</button>
             </div>
           </section>
 
           <!-- Panel 3: Safe Export & Reset -->
           <section id="panelExport" class="ctrl-panel" role="tabpanel" aria-labelledby="tabExport">
             <h2 class="panel-title" data-text="exportTitle">Export PNG</h2>
-
-            <div class="control-group">
-              <div class="label-row">
-                <span data-text="maxWidthLabel">Max width</span>
-              </div>
-              <div class="seg-row" role="group" aria-label="Maximum output width">
-                <button id="width720" type="button" class="seg-btn" aria-pressed="false" dir="ltr">720px</button>
-                <button id="width1080" type="button" class="seg-btn is-active" aria-pressed="true" dir="ltr">1080px</button>
-                <button id="width1440" type="button" class="seg-btn" aria-pressed="false" dir="ltr">1440px</button>
-              </div>
-            </div>
-
-            <div class="control-group">
-              <div class="label-row">
-                <span data-text="outputMode">Long image mode</span>
-              </div>
-              <div class="seg-row" role="group" aria-label="Long image export mode">
-                <button id="outSingle" type="button" class="seg-btn is-active" aria-pressed="true" data-text="outSingle">Single PNG</button>
-                <button id="outSplit" type="button" class="seg-btn" aria-pressed="false" data-text="outSplit">Auto-split</button>
-              </div>
-            </div>
 
             <div id="exportMeta" class="export-meta" role="status" aria-live="polite">
               <span id="exportDim" class="tabular" dir="ltr">—</span>
@@ -244,6 +221,35 @@
               </button>
             </div>
 
+            <details id="exportAdvanced" class="export-advanced">
+              <summary class="export-advanced-summary">
+                <span data-text="exportAdvanced">Advanced export options</span>
+                <span id="exportAdvancedMeta" class="advanced-meta tabular" dir="ltr">1080px</span>
+              </summary>
+              <div class="export-advanced-body">
+                <div class="control-group">
+                  <div class="label-row">
+                    <span data-text="maxWidthLabel">Max width</span>
+                  </div>
+                  <div class="seg-row" role="group" aria-label="Maximum output width">
+                    <button id="width720" type="button" class="seg-btn" aria-pressed="false" dir="ltr">720px</button>
+                    <button id="width1080" type="button" class="seg-btn is-active" aria-pressed="true" dir="ltr">1080px</button>
+                    <button id="width1440" type="button" class="seg-btn" aria-pressed="false" dir="ltr">1440px</button>
+                  </div>
+                </div>
+
+                <div class="control-group">
+                  <div class="label-row">
+                    <span data-text="outputMode">Long image mode</span>
+                  </div>
+                  <div class="seg-row" role="group" aria-label="Long image export mode">
+                    <button id="outSingle" type="button" class="seg-btn is-active" aria-pressed="true" data-text="outSingle">Single PNG</button>
+                    <button id="outSplit" type="button" class="seg-btn" aria-pressed="false" data-text="outSplit">Auto-split</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+
             <div class="danger-zone">
               <button id="resetAllBtn" type="button" class="btn btn-danger-ghost btn-sm" data-text="clear">Clear all</button>
             </div>
@@ -255,8 +261,8 @@
     </main>
   </div>
 
-  <!-- Non-shifting floating toast -->
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <!-- Non-shifting Top Layer floating toast (R098) -->
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" hidden></div>
 
   <!-- Global error escape hatch -->
   <div id="errorBar" class="error-bar" role="alert" hidden>
