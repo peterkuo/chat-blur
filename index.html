@@ -322,5 +322,16 @@
       <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
     </footer>
   </dialog>
+
+  <dialog id="confirmClearDialog" class="confirm-dialog" aria-labelledby="confirmClearMsg">
+    <form method="dialog" class="dialog-head">
+      <h2 id="confirmClearMsg" data-text="confirmClear">Clear all screenshots and manual masks?</h2>
+      <button id="confirmClearClose" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <div class="confirm-actions">
+      <button id="confirmClearCancel" type="button" class="btn btn-secondary" data-text="close">Close</button>
+      <button id="confirmClearOk" type="button" class="btn btn-danger-ghost" data-text="clear">Clear all</button>
+    </div>
+  </dialog>
 </body>
 </html>

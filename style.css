@@ -867,6 +867,15 @@ dialog::backdrop { background: rgba(37, 43, 39, 0.34); }
 
 .dialog-head h2 { margin: 0; font-size: 1.15rem; }
 
+.confirm-dialog { width: min(92vw, 24rem); }
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
 .share-box { margin-bottom: 14px; }
 
 .help-body p {

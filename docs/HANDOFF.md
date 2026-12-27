@@ -11,7 +11,8 @@
 
 ## 預覽編號
 
-- 最新版 `v002`（2026-12-26 依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕，並由 `node tools/prepare-preview.mjs` 升版且同步重建 `offline.html`）。
+- 最新版 `v003`（2026-12-27 Wave 3 底線修繕：將清空工作區的原生 `confirm()` 改為內嵌 `#confirmClearDialog`〔R099/R143〕；`verify.mjs` 19/19 PASS、`stability-lint` 0 error / 3 warn、`stability-smoke` 8/8 gates PASS）。
+- `v002`（2026-12-26 依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕，並由 `node tools/prepare-preview.mjs` 升版且同步重建 `offline.html`）。
 - 首版 `v001`（2026-12-25 初始上線）。
 
 ## v002 修繕摘要（2026-12-26，依 `docs/REVIEW.md`）

@@ -187,6 +187,8 @@ function translate() {
     const node = el(id);
     if (node) node.setAttribute('aria-label', dict[id]);
   }
+  const confirmClose = el('confirmClearClose');
+  if (confirmClose) confirmClose.setAttribute('aria-label', dict.close);
   el('colorSlate').setAttribute('aria-label', dict.colorSlate);
   el('colorInk').setAttribute('aria-label', dict.colorInk);
   el('colorPaper').setAttribute('aria-label', dict.colorPaper);
@@ -1532,9 +1534,9 @@ el('outSplit').onclick = () => {
 };
 
 // Clear all workspace (keeps Undo available for accidental clicks; restores real user prefs if leaving sample)
-el('resetAllBtn').onclick = () => {
+const confirmClearDialog = el('confirmClearDialog');
+function performResetAll() {
   if (!state.images.length) return;
-  if (!confirm(t('confirmClear'))) return;
   pushUndo();
   if (state.isSampleSession) {
     state.isSampleSession = false;
@@ -1545,7 +1547,31 @@ el('resetAllBtn').onclick = () => {
   state.draftBox = null;
   renderAll();
   showToast(t('toastReset'));
+}
+
+el('resetAllBtn').onclick = () => {
+  if (!state.images.length) return;
+  if (confirmClearDialog && typeof confirmClearDialog.showModal === 'function') {
+    confirmClearDialog.showModal();
+  } else if (confirmClearDialog) {
+    confirmClearDialog.setAttribute('open', '');
+  } else {
+    performResetAll();
+  }
 };
+
+if (confirmClearDialog) {
+  el('confirmClearCancel').onclick = () => confirmClearDialog.close?.();
+  el('confirmClearOk').onclick = () => {
+    confirmClearDialog.close?.();
+    performResetAll();
+  };
+  confirmClearDialog.addEventListener('click', ev => {
+    if (ev.target === confirmClearDialog && typeof confirmClearDialog.close === 'function') {
+      confirmClearDialog.close();
+    }
+  });
+}
 
 // Mobile panel tabs
 const tabMap = [
