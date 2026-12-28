@@ -11,7 +11,7 @@
 
 ## 預覽編號
 
-- 最新版 `v003`（2026-12-27 Wave 3 底線修繕：將清空工作區的原生 `confirm()` 改為內嵌 `#confirmClearDialog`〔R099/R143〕；`verify.mjs` 19/19 PASS、`stability-lint` 0 error / 3 warn、`stability-smoke` 8/8 gates PASS）。
+- 前版 `v003`（2026-12-27 Wave 3 底線修繕：將清空工作區的原生 `confirm()` 改為內嵌 `#confirmClearDialog`〔R099/R143〕；`verify.mjs` 19/19 PASS、`stability-lint` 0 error / 3 warn、`stability-smoke` 8/8 gates PASS）。
 - `v002`（2026-12-26 依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕，並由 `node tools/prepare-preview.mjs` 升版且同步重建 `offline.html`）。
 - 首版 `v001`（2026-12-25 初始上線）。
 
@@ -88,4 +88,12 @@ node tools/preview.mjs
 ## 已知限制與下一步
 
 - 最多同時處理 6 張截圖；複製圖片受限瀏覽器 `ClipboardItem` 支援度，下載 PNG 皆可運作。
-- 待實機確認後視回饋決定是否移除 `Beta` 標記並編 `v002`。
+- 待實機確認後視回饋決定是否移除 `Beta` 標記，版本依下次發行決定。
+
+## 2026-12-28 v004 · 本機修繕交接
+
+- [核心任務與測試範圍](../tools/test-profile.json)。沿用一般全裝置、手動打碼、六張圖片、純本機與 Beta。無舊共用快照，依產品定案、影像家族卡及生效原文核對。R219 r3、R220 r2、R221 r2、R223 r4、R225 r1、R227 r1。R204 r3 適用共用偏好，R224 r2 適用離線網址。無最佳化求解或可編輯分享草稿。
+- 每次拖曳和各圖的可見範圍相交，換回原圖比例，保留裁切邊界與分段輸出。共用識別碼讓刪除與復原一次處理整框。改變順序時遮罩仍跟著各張原圖。短視窗釋放吸頂，避免預覽擋住焦點。真圖替換範例，匯出前檢視內容，馬賽克不保證無法推測原文，敏感處建議用純色。
+- 偏好按欄保存，舊版整份偏好仍讀取，截圖與框只留在記憶體。語言移至說明，離線保留目錄與意見連結。v003 已封存。工具以 Chrome、禁止下載的隔離環境測試。
+- 驗證指令使用 node --test tools/verify.mjs tools/regression.test.mjs、node tools/smoke.mjs（需 Playwright）、node ../webapp-kit/tools/stability-lint.mjs chat-blur 與 node ../webapp-kit/tools/stability-smoke.mjs chat-blur。單元及回歸 23 項、lint 0 錯誤 0 警告、共用 8 關通過。10 組視窗共 30 項 Chrome 模擬操作，含 2 倍像素比、中文空白路徑單檔、雙向跨縫、多圖裁切、分段 PNG、跨分頁偏好、重整與 52 次固定座標微調。
+- 仍待獨立驗收。iOS、Android 實機、主畫面、系統下載與剪貼簿、極長圖片記憶體壓力仍待驗。單跳觸控注入後曾未產生刪除 click，連續移動拖曳後可刪除與復原，實機需補快速連續操作。沒有推送或發布。

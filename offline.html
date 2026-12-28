@@ -1018,6 +1018,25 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   }
 }
 
+@media (max-width: 600px) {
+  :root { --top-gap: 10px; }
+  .app-header { flex-wrap: nowrap; }
+  .brand-row { gap: 2px 8px; align-items: center; }
+  .app-title { font-size: 1rem; line-height: 1.15; }
+  .ver-group { font-size: 0.76rem; }
+}
+
+/* In a short window a pinned preview covers most of the controls. */
+@media (max-width: 919px) and (max-height: 560px) {
+  .preview-pane { position: static; }
+}
+@media (max-width: 919px) and (min-height: 561px) {
+  .editor-layout:has(.ctrl-panel :focus-visible, .mobile-tabs :focus-visible) .preview-pane {
+    position: static;
+  }
+}
+.share-box textarea { width: 100%; }
+.more-apps-row a { display: block; padding-block: 10px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -1039,7 +1058,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
         </span>
       </div>
       <div class="header-actions">
-        <select id="language" aria-label="Language"></select>
         <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
       </div>
     </header>
@@ -1281,6 +1299,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
       <button id="close" type="submit" class="icon-btn" aria-label="Close">×</button>
     </form>
 
+    <select id="language" aria-label="Language"></select>
+
     <!-- R053: Share button at top of Help for personal privacy utility -->
     <div class="share-box">
       <button id="shareBtn" type="button" class="btn btn-secondary btn-block">
@@ -1299,7 +1319,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     </div>
 
     <p data-text="fixedVersion"></p>
-    <p class="more-apps-offline"><span data-text="moreApps"></span> — https://peterkuo.github.io/webApps/</p>
+    <p class="more-apps-row">
+      <a id="moreApps" class="more-apps-link" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Explore more apps by TaiOne ↗</a>
+      <a id="feedback" class="more-apps-link" href="https://peterkuo.github.io/webApps/feedback/?app=chat-blur&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+    </p>
     <footer>
       <p data-text="author"></p>
       <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
@@ -1337,7 +1360,7 @@ SOFTWARE.</pre></details>
     </div>
   </dialog>
 <script>
-const RELEASE = 'v003';
+const RELEASE = 'v004';
 </script>
 <script>
 'use strict';
@@ -1414,6 +1437,7 @@ const messages = {
     "shareTool": "Share this tool",
     "unexpectedError": "Something went wrong.",
     "resetReload": "Reset preferences",
+    "feedback": "Report issue / suggestion / wish",
     "moreApps": "Explore more apps by TaiOne ↗",
     "helpIntro": "Import 1–6 chat screenshots from LINE, Threads, or Instagram to redact private info and stitch them into one seamless long PNG. No auto-AI guessing — you stay in full control.",
     "helpBatch": "Batch redaction: use the Left avatar column and Top name bar sliders to cover recurring avatars and headers across all screenshots at once.",
@@ -1520,6 +1544,7 @@ const messages = {
     "shareTool": "分享這個工具",
     "unexpectedError": "發生未預期的錯誤。",
     "resetReload": "重設偏好設定",
+    "feedback": "回報問題／建議／敲碗",
     "moreApps": "查看 TaiOne 的其他應用程式 ↗",
     "helpIntro": "一次匯入 1～6 張 LINE、Threads 或 IG 對話截圖。本工具刻意不做不可靠的 AI 自動猜座標，改採半自動精準遮蓋，確保隱私安全。",
     "helpBatch": "批次打碼：拖曳「左側頭像欄寬」與「頂部名稱列高」滑桿，即可一次套用馬賽克或純色遮罩到全部截圖。",
@@ -1626,6 +1651,7 @@ const messages = {
     "shareTool": "分享此工具",
     "unexpectedError": "发生未预期的错误。",
     "resetReload": "重置偏好设置",
+    "feedback": "反馈问题／建议／许愿",
     "moreApps": "查看 TaiOne 的其他应用 ↗",
     "helpIntro": "一次导入 1～6 张聊天截图，手动配合批量滑块安全打码并拼接长图。",
     "helpBatch": "批量打码：拖动左侧头像栏宽和顶部名称栏高滑块，一次应用到所有截图。",
@@ -1732,6 +1758,7 @@ const messages = {
     "shareTool": "このツールを共有",
     "unexpectedError": "エラーが発生しました。",
     "resetReload": "設定をリセット",
+    "feedback": "不具合報告・ご提案・リクエスト",
     "moreApps": "TaiOne の他のアプリを見る ↗",
     "helpIntro": "1〜6枚のチャット画像を端末内だけで安全にぼかし・結合します。",
     "helpBatch": "一括スライダーでアイコン欄と上部バーをまとめて隠せます。",
@@ -1838,6 +1865,7 @@ const messages = {
     "shareTool": "이 도구 공유",
     "unexpectedError": "오류가 발생했습니다.",
     "resetReload": "설정 초기화",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
     "moreApps": "TaiOne의 다른 앱 보기 ↗",
     "helpIntro": "1~6장의 채팅 캡처를 업로드 없이 안전하게 가리고 이어붙입니다.",
     "helpBatch": "슬라이더로 모든 캡처의 프로필과 상단 바를 한 번에 가립니다.",
@@ -1944,6 +1972,7 @@ const messages = {
     "shareTool": "Compartir herramienta",
     "unexpectedError": "Algo salió mal.",
     "resetReload": "Restablecer",
+    "feedback": "Reportar problema / sugerencia / idea",
     "moreApps": "Más apps de TaiOne ↗",
     "helpIntro": "Edita 1–6 capturas de chat localmente sin subir nada.",
     "helpBatch": "Usa los deslizadores para cubrir avatares y encabezados en todas las capturas.",
@@ -2050,6 +2079,7 @@ const messages = {
     "shareTool": "Compartilhar ferramenta",
     "unexpectedError": "Algo deu errado.",
     "resetReload": "Redefinir",
+    "feedback": "Relatar problema / sugestão / ideia",
     "moreApps": "Mais apps de TaiOne ↗",
     "helpIntro": "Processe 1–6 capturas de chat no navegador sem upload.",
     "helpBatch": "Ajuste avatares e topo para todas as capturas de uma vez.",
@@ -2156,6 +2186,7 @@ const messages = {
     "shareTool": "Partager cet outil",
     "unexpectedError": "Une erreur est survenue.",
     "resetReload": "Réinitialiser",
+    "feedback": "Signaler un bug / suggestion / idée",
     "moreApps": "Autres apps de TaiOne ↗",
     "helpIntro": "Masquez et assemblez 1 à 6 captures localement.",
     "helpBatch": "Utilisez les curseurs pour masquer avatars et en-têtes d’un coup.",
@@ -2262,6 +2293,7 @@ const messages = {
     "shareTool": "Tool teilen",
     "unexpectedError": "Ein Fehler ist aufgetreten.",
     "resetReload": "Zurücksetzen",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
     "moreApps": "Weitere Apps von TaiOne ↗",
     "helpIntro": "Bearbeite 1–6 Chat-Screenshots vollständig lokal im Browser.",
     "helpBatch": "Mit den Reglern werden Avatare und Kopfzeilen überall verdeckt.",
@@ -2368,6 +2400,7 @@ const messages = {
     "shareTool": "Condividi strumento",
     "unexpectedError": "Si è verificato un errore.",
     "resetReload": "Reimposta",
+    "feedback": "Segnala problema / suggerimento / idea",
     "moreApps": "Altre app di TaiOne ↗",
     "helpIntro": "Modifica 1–6 screenshot localmente senza caricarli online.",
     "helpBatch": "I cursori coprono avatar e barra superiore ovunque.",
@@ -2474,6 +2507,7 @@ const messages = {
     "shareTool": "Поделиться",
     "unexpectedError": "Произошла ошибка.",
     "resetReload": "Сбросить",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
     "moreApps": "Другие приложения TaiOne ↗",
     "helpIntro": "Обработка 1–6 скриншотов чата только в браузере.",
     "helpBatch": "Ползунки скрывают аватары и шапку сразу на всех фото.",
@@ -2580,6 +2614,7 @@ const messages = {
     "shareTool": "Aracı paylaş",
     "unexpectedError": "Bir hata oluştu.",
     "resetReload": "Sıfırla",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
     "moreApps": "TaiOne’ın diğer uygulamaları ↗",
     "helpIntro": "1–6 sohbet görselini tamamen tarayıcıda düzenleyin.",
     "helpBatch": "Kaydırıcılarla tüm görsellerdeki avatar ve başlıkları gizleyin.",
@@ -2686,6 +2721,7 @@ const messages = {
     "shareTool": "مشاركة الأداة",
     "unexpectedError": "حدث خطأ غير متوقع.",
     "resetReload": "إعادة ضبط",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
     "moreApps": "تطبيقات TaiOne الأخرى ↗",
     "helpIntro": "حرّر 1 إلى 6 لقطات محادثة محليًا بالكامل.",
     "helpBatch": "استخدم المنزلقات لطمس الصور والشريط العلوي للجميع.",
@@ -2792,6 +2828,7 @@ const messages = {
     "shareTool": "टूल शेयर करें",
     "unexpectedError": "कोई त्रुटि हुई।",
     "resetReload": "रीसेट करें",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
     "moreApps": "TaiOne के अन्य ऐप ↗",
     "helpIntro": "1–6 चैट स्क्रीनशॉट केवल ब्राउज़र में संपादित करें।",
     "helpBatch": "स्लाइडर से सभी चित्रों पर अवतार और शीर्षक छिपाएँ।",
@@ -2898,6 +2935,7 @@ const messages = {
     "shareTool": "শেয়ার করুন",
     "unexpectedError": "একটি ত্রুটি ঘটেছে।",
     "resetReload": "রিসেট করুন",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
     "moreApps": "TaiOne-এর আরও অ্যাপ ↗",
     "helpIntro": "১–৬টি চ্যাট স্ক্রিনশট সম্পূর্ণ ব্রাউজারেই সম্পাদনা করুন।",
     "helpBatch": "স্লাইডার দিয়ে একসাথে অ্যাভাটার ও হেডার ঢাকুন।",
@@ -3004,6 +3042,7 @@ const messages = {
     "shareTool": "Bagikan alat",
     "unexpectedError": "Terjadi kesalahan.",
     "resetReload": "Reset",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
     "moreApps": "Aplikasi lain dari TaiOne ↗",
     "helpIntro": "Edit 1–6 tangkapan chat sepenuhnya di perangkat Anda.",
     "helpBatch": "Gunakan penggeser untuk menutup avatar dan tajuk sekaligus.",
@@ -3110,6 +3149,7 @@ const messages = {
     "shareTool": "Chia sẻ công cụ",
     "unexpectedError": "Đã xảy ra lỗi.",
     "resetReload": "Đặt lại",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
     "moreApps": "Ứng dụng khác của TaiOne ↗",
     "helpIntro": "Chỉnh sửa 1–6 ảnh chat hoàn toàn trên thiết bị.",
     "helpBatch": "Dùng thanh trượt để che avatar và tiêu đề hàng loạt.",
@@ -3216,6 +3256,7 @@ const messages = {
     "shareTool": "แชร์เครื่องมือ",
     "unexpectedError": "เกิดข้อผิดพลาด",
     "resetReload": "รีเซ็ต",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
     "moreApps": "แอปอื่นของ TaiOne ↗",
     "helpIntro": "แก้ไขภาพแชท 1–6 ภาพในเบราว์เซอร์เท่านั้น",
     "helpBatch": "ใช้แถบเลื่อนปิดโปรไฟล์และแถบบนทุกภาพพร้อมกัน",
@@ -3317,7 +3358,7 @@ function currentLang() {
 
 function t(key, vars) {
   const dict = messages[currentLang()] || messages.en;
-  let str = dict[key] !== undefined ? dict[key] : (messages.en[key] || key);
+  let str = dict[key] !== undefined ? dict[key] : (messages.en[key] || messages.en.unexpectedError);
   if (vars) {
     for (const [k, v] of Object.entries(vars)) {
       str = str.replaceAll('{' + k + '}', String(v));
@@ -3340,10 +3381,15 @@ function clamp(num, min, max, fallback) {
 
 function loadPrefs() {
   try {
-    const raw = localStorage.getItem(PREF_KEY);
-    if (!raw) return { ...DEFAULT_PREFS };
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_PREFS };
+    // v003 stored a single object. Keep it as the fallback for untouched keys.
+    const parsed = {};
+    try { Object.assign(parsed, JSON.parse(localStorage.getItem(PREF_KEY))); } catch {}
+    for (const key of Object.keys(DEFAULT_PREFS)) {
+      const raw = localStorage.getItem(PREF_KEY + '.' + key);
+      if (raw !== null) {
+        try { parsed[key] = JSON.parse(raw); } catch {}
+      }
+    }
     const validColors = ['#5e6460', '#252b27', '#e9e7e0', '#2f5243'];
     const validWidths = [720, 1080, 1440];
     return {
@@ -3363,22 +3409,23 @@ function loadPrefs() {
   }
 }
 
-function savePrefs() {
+function savePreference(key) {
   if (state.isSampleSession) return;
   try {
-    localStorage.setItem(PREF_KEY, JSON.stringify({ ...state.prefs, schemaVersion: SCHEMA_VERSION }));
+    localStorage.setItem(PREF_KEY + '.' + key, JSON.stringify(state.prefs[key]));
   } catch {}
 }
 
 // --- Application State (images strictly in memory, never in storage) ---
 let nextImgId = 1;
+let nextMaskId = 1;
 const state = {
   prefs: loadPrefs(),
   isSampleSession: false,
   images: [], // [{ id, name, w, h, canvas, thumbUrl, cropTop, cropBottom, boxes: [{x,y,w,h}] }]
   toolMode: 'scroll', // 'scroll' | 'draw'
-  selectedBox: null,  // { imgIdx, boxIdx }
-  draftBox: null,     // { imgIdx, x, y, w, h }
+  selectedBox: null,  // shared mask id across all intersected images
+  draftBoxes: [],     // one fragment per intersected image
   undoStack: [],
   layout: [],         // [{ imgIdx, y, h, scale, cropTopPx, cropBottomPx }]
   previewScale: 1
@@ -3411,6 +3458,8 @@ function pushUndo() {
 function undo() {
   const prev = state.undoStack.pop();
   if (!prev) return;
+  const previousPrefs = state.prefs;
+  const wasSample = state.isSampleSession;
   state.prefs = { ...DEFAULT_PREFS, ...prev.prefs };
   state.isSampleSession = Boolean(prev.isSampleSession);
   state.images = prev.images.map(entry => {
@@ -3420,7 +3469,11 @@ function undo() {
     return entry.ref;
   });
   state.selectedBox = null;
-  savePrefs();
+  if (!wasSample) {
+    for (const key of Object.keys(DEFAULT_PREFS)) {
+      if (state.prefs[key] !== previousPrefs[key]) savePreference(key);
+    }
+  }
   syncControlsFromState();
   renderAll();
   el('undoBtn').disabled = state.undoStack.length === 0;
@@ -3459,6 +3512,7 @@ function translate() {
   el('version').textContent = RELEASE + ' · Beta';
   language.options[0].textContent = dict.auto;
   language.value = choice || 'auto';
+  el('feedback').setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?app=chat-blur&lang=' + encodeURIComponent(code));
   for (const id of ['language', 'help', 'close']) {
     const node = el(id);
     if (node) node.setAttribute('aria-label', dict[id]);
@@ -3689,10 +3743,11 @@ function drawRedactedSlice(targetCtx, item, prefs, drawSelection, selectedBox, d
     const ry0 = Math.max(visTop, r.y);
     const ry1 = Math.min(visBot, r.y + r.h);
     if (ry1 <= ry0) continue;
-    const dx = r.x;
-    const dy = destY + (ry0 - visTop);
-    const dw = r.w;
-    const dh = ry1 - ry0;
+    // Outward rounding avoids a partially transparent row at a scaled edge.
+    const dx = Math.floor(r.x);
+    const dy = destY + Math.floor(ry0) - visTop;
+    const dw = Math.ceil(r.x + r.w) - dx;
+    const dh = Math.ceil(ry1) - Math.floor(ry0);
     const srcRect = {
       x: r.x * fullToSrcX,
       y: ry0 * fullToSrcY,
@@ -3702,7 +3757,7 @@ function drawRedactedSlice(targetCtx, item, prefs, drawSelection, selectedBox, d
     applyMaskRect(targetCtx, img.canvas, dx, dy, dw, dh, srcRect, prefs, w);
 
     if (drawSelection && r.isManual && selectedBox &&
-        selectedBox.imgIdx === item.imgIdx && selectedBox.boxIdx === r.boxIdx) {
+        img.boxes[r.boxIdx].id === selectedBox.id) {
       targetCtx.strokeStyle = '#9e3d33';
       targetCtx.lineWidth = Math.max(2, w / 280);
       targetCtx.setLineDash([]);
@@ -3792,7 +3847,7 @@ function renderPreview() {
   ctx.fillRect(0, 0, w, y);
 
   for (const item of state.layout) {
-    drawRedactedSlice(ctx, item, state.prefs, true, state.selectedBox, state.draftBox);
+    drawRedactedSlice(ctx, item, state.prefs, true, state.selectedBox, state.draftBoxes[item.imgIdx]);
   }
 
   // Draw optional preview-only seam guide lines (never exported!)
@@ -3857,7 +3912,7 @@ function hitTestBox(px, py) {
     const y0 = seg.destY + (b.y * seg.scaledH - seg.cropTopPx);
     const y1 = y0 + b.h * seg.scaledH;
     if (px >= x0 && px <= x1 && py >= y0 && py <= y1) {
-      return { imgIdx: seg.imgIdx, boxIdx: i };
+      return { id: b.id };
     }
   }
   return null;
@@ -3865,7 +3920,7 @@ function hitTestBox(px, py) {
 
 let dragStart = null;
 canvas.addEventListener('pointerdown', ev => {
-  if (!state.images.length) return;
+  if (!state.images.length || dragStart || ev.button !== 0) return;
   const pt = canvasPoint(ev);
   const hit = hitTestBox(pt.x, pt.y);
 
@@ -3887,7 +3942,6 @@ canvas.addEventListener('pointerdown', ev => {
   if (!seg) return;
   dragStart = {
     pointerId: ev.pointerId,
-    seg,
     startX: pt.x,
     startY: pt.y,
     hit,
@@ -3896,64 +3950,70 @@ canvas.addEventListener('pointerdown', ev => {
   try { canvas.setPointerCapture(ev.pointerId); } catch {}
 });
 
-canvas.addEventListener('pointermove', ev => {
-  if (!dragStart || ev.pointerId !== dragStart.pointerId) return;
+// Keep the drag in preview coordinates until intersecting it with each visible
+// image. Normalise against the uncropped source so masks follow later edits.
+function maskFragments(layout, start, end) {
+  const x = Math.min(start.startX, end.x);
+  const w = Math.abs(start.startX - end.x);
+  const top = Math.min(start.startY, end.y);
+  const bottom = Math.max(start.startY, end.y);
+  return layout.map(seg => {
+    const a = Math.max(0, top - seg.destY);
+    const b = Math.min(seg.takeH, bottom - seg.destY);
+    if (b <= a || !w) return null;
+    // Crops round independently at preview and export resolutions. At a seam,
+    // cover the fractional crop boundary as well as the rounded preview edge.
+    let y = (seg.cropTopPx + a) / seg.scaledH;
+    let yEnd = (seg.cropTopPx + b) / seg.scaledH;
+    if (a === 0) y = Math.min(y, seg.img.cropTop / 100);
+    if (b === seg.takeH) yEnd = Math.max(yEnd, 1 - seg.img.cropBottom / 100);
+    return { imgIdx: seg.imgIdx, x: x / seg.w, w: w / seg.w, y, h: yEnd - y };
+  });
+}
+
+function updateDrag(ev) {
   const pt = canvasPoint(ev);
   const dx = Math.abs(pt.x - dragStart.startX);
   const dy = Math.abs(pt.y - dragStart.startY);
   if (dx > 5 || dy > 5) dragStart.moved = true;
-  if (!dragStart.moved) return;
+  if (dragStart.moved) state.draftBoxes = maskFragments(state.layout, dragStart, pt);
+}
 
-  const seg = dragStart.seg;
-  const x0 = Math.max(0, Math.min(dragStart.startX, pt.x));
-  const x1 = Math.min(seg.w, Math.max(dragStart.startX, pt.x));
-  const y0 = Math.max(seg.destY, Math.min(dragStart.startY, pt.y));
-  const y1 = Math.min(seg.destY + seg.takeH, Math.max(dragStart.startY, pt.y));
-
-  state.draftBox = {
-    imgIdx: seg.imgIdx,
-    x: x0 / seg.w,
-    y: (seg.cropTopPx + (y0 - seg.destY)) / seg.scaledH,
-    w: (x1 - x0) / seg.w,
-    h: (y1 - y0) / seg.scaledH
-  };
+canvas.addEventListener('pointermove', ev => {
+  if (dragStart?.pointerId !== ev.pointerId) return;
+  updateDrag(ev);
   schedulePreview();
 });
 
 function finishDrag(ev) {
-  if (!dragStart || ev.pointerId !== dragStart.pointerId) return;
+  if (dragStart?.pointerId !== ev.pointerId) return;
   const info = dragStart;
+  if (ev.type === 'pointerup') updateDrag(ev);
+  const parts = state.draftBoxes.filter(Boolean);
   dragStart = null;
-  try { canvas.releasePointerCapture(ev.pointerId); } catch {}
-
-  if (!info.moved) {
-    state.draftBox = null;
-    state.selectedBox = info.hit;
-    updateBoxBar();
-    schedulePreview();
-    return;
+  state.draftBoxes = [];
+  if (canvas.hasPointerCapture(ev.pointerId)) canvas.releasePointerCapture(ev.pointerId);
+  if (ev.type === 'pointerup') {
+    if (!info.moved) state.selectedBox = info.hit;
+    else if (parts.length) {
+      pushUndo();
+      const id = nextMaskId++;
+      for (const { imgIdx, ...rect } of parts) state.images[imgIdx].boxes.push({ id, ...rect });
+      state.selectedBox = { id };
+    }
   }
-
-  const box = state.draftBox;
-  state.draftBox = null;
-  if (box && box.w >= 0.02 && box.h >= 0.012) {
-    pushUndo();
-    const img = state.images[box.imgIdx];
-    img.boxes.push({
-      x: clamp(box.x, 0, 0.99, 0),
-      y: clamp(box.y, 0, 0.99, 0),
-      w: clamp(box.w, 0.02, 1 - box.x, 0.1),
-      h: clamp(box.h, 0.012, 1 - box.y, 0.05)
-    });
-    state.selectedBox = { imgIdx: box.imgIdx, boxIdx: img.boxes.length - 1 };
-    updateBoxBar();
-    updateBoxSummary();
-  }
+  updateBoxBar();
+  updateBoxSummary();
   schedulePreview();
 }
 
 canvas.addEventListener('pointerup', finishDrag);
 canvas.addEventListener('pointercancel', finishDrag);
+canvas.addEventListener('lostpointercapture', finishDrag);
+
+function maskIds() {
+  return [...new Set(state.images.flatMap(img => img.boxes.map(b => b.id)))];
+}
 
 // --- UI Sync & Rendering ---
 function updateHint() {
@@ -3962,16 +4022,17 @@ function updateHint() {
 
 function updateBoxBar() {
   const bar = el('boxActionBar');
-  if (!state.selectedBox || !state.images[state.selectedBox.imgIdx]?.boxes[state.selectedBox.boxIdx]) {
+  const index = maskIds().indexOf(state.selectedBox?.id);
+  if (index === -1) {
     bar.hidden = true;
     return;
   }
   bar.hidden = false;
-  el('boxActionLabel').textContent = t('boxSelected', { i: state.selectedBox.boxIdx + 1 });
+  el('boxActionLabel').textContent = t('boxSelected', { i: index + 1 });
 }
 
 function updateBoxSummary() {
-  const total = state.images.reduce((sum, img) => sum + img.boxes.length, 0);
+  const total = maskIds().length;
   el('boxCountVal').textContent = String(total);
   el('clearBoxesBtn').disabled = total === 0;
 }
@@ -4324,7 +4385,7 @@ function decodeImageFile(file) {
 async function ingestFiles(fileList) {
   const files = [...fileList].filter(f => f && f.type && f.type.startsWith('image/'));
   if (!files.length) return;
-  const remaining = MAX_IMAGES - state.images.length;
+  const remaining = state.isSampleSession ? MAX_IMAGES : MAX_IMAGES - state.images.length;
   if (remaining <= 0) {
     showToast(t('toastLimit'));
     return;
@@ -4344,6 +4405,8 @@ async function ingestFiles(fileList) {
   if (added.length) {
     pushUndo();
     if (state.isSampleSession) {
+      state.images = [];
+      state.selectedBox = null;
       state.isSampleSession = false;
       state.prefs = loadPrefs();
     }
@@ -4598,7 +4661,21 @@ async function shareTool() {
     await navigator.clipboard.writeText(PUBLIC_URL);
     showToast(t('toastShared'));
   } catch {
-    showToast(PUBLIC_URL);
+    const field = document.createElement('textarea');
+    field.readOnly = true;
+    field.value = PUBLIC_URL;
+    field.dir = 'ltr';
+    field.setAttribute('aria-label', t('shareTool'));
+    dialog.querySelector('.share-box').append(field);
+    field.select();
+    try {
+      if (document.execCommand('copy')) {
+        field.remove();
+        showToast(t('toastShared'));
+        return;
+      }
+    } catch {}
+    field.addEventListener('blur', () => field.remove(), { once: true });
   }
 }
 
@@ -4649,7 +4726,7 @@ editorLayout.addEventListener('drop', async ev => {
 
 // Clipboard paste import (Ctrl+V / Cmd+V)
 document.addEventListener('paste', async ev => {
-  if (dialog.open) return;
+  if (document.querySelector('dialog[open]') || ev.target.isContentEditable || ev.target.matches?.('input, textarea')) return;
   const cd = ev.clipboardData;
   if (!cd) return;
   const files = [];
@@ -4685,9 +4762,9 @@ el('modeDraw').onclick = () => {
 // Delete selected box
 el('deleteBoxBtn').onclick = () => {
   const sel = state.selectedBox;
-  if (!sel || !state.images[sel.imgIdx]?.boxes[sel.boxIdx]) return;
+  if (!sel || !maskIds().includes(sel.id)) return;
   pushUndo();
-  state.images[sel.imgIdx].boxes.splice(sel.boxIdx, 1);
+  for (const img of state.images) img.boxes = img.boxes.filter(box => box.id !== sel.id);
   state.selectedBox = null;
   updateBoxBar();
   updateBoxSummary();
@@ -4719,7 +4796,7 @@ el('styleMosaic').onclick = () => {
   if (state.prefs.maskStyle === 'mosaic') return;
   pushUndo();
   state.prefs.maskStyle = 'mosaic';
-  savePrefs();
+  savePreference('maskStyle');
   syncControlsFromState();
   schedulePreview();
 };
@@ -4727,7 +4804,7 @@ el('styleSolid').onclick = () => {
   if (state.prefs.maskStyle === 'solid') return;
   pushUndo();
   state.prefs.maskStyle = 'solid';
-  savePrefs();
+  savePreference('maskStyle');
   syncControlsFromState();
   schedulePreview();
 };
@@ -4735,7 +4812,7 @@ el('styleSolid').onclick = () => {
 bindSliderUndo(el('maskSizeRange'), () => {
   state.prefs.mosaicSize = Math.round(clamp(el('maskSizeRange').value, 6, 32, 14));
   el('maskSizeVal').textContent = state.prefs.mosaicSize + ' px';
-  savePrefs();
+  savePreference('mosaicSize');
   schedulePreview();
 });
 
@@ -4745,7 +4822,7 @@ for (const id of ['colorSlate', 'colorInk', 'colorPaper', 'colorPine']) {
     if (state.prefs.solidColor === btn.dataset.color) return;
     pushUndo();
     state.prefs.solidColor = btn.dataset.color;
-    savePrefs();
+    savePreference('solidColor');
     syncControlsFromState();
     schedulePreview();
   };
@@ -4755,7 +4832,7 @@ bindSliderUndo(el('avatarRange'), () => {
   const v = Math.round(clamp(el('avatarRange').value, 0, 28, 0) * 2) / 2;
   state.prefs.avatarPct = v;
   el('avatarVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
-  savePrefs();
+  savePreference('avatarPct');
   schedulePreview();
 });
 
@@ -4763,20 +4840,20 @@ bindSliderUndo(el('headerRange'), () => {
   const v = Math.round(clamp(el('headerRange').value, 0, 22, 0) * 2) / 2;
   state.prefs.headerPct = v;
   el('headerVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
-  savePrefs();
+  savePreference('headerPct');
   schedulePreview();
 });
 
 el('headerAllChk').onchange = () => {
   pushUndo();
   state.prefs.headerAll = el('headerAllChk').checked;
-  savePrefs();
+  savePreference('headerAll');
   schedulePreview();
 };
 
 el('showGuidesChk').onchange = () => {
   state.prefs.showGuides = el('showGuidesChk').checked;
-  savePrefs();
+  savePreference('showGuides');
   schedulePreview();
 };
 
@@ -4791,20 +4868,20 @@ el('resetCropsBtn').onclick = () => {
 for (const [id, w] of [['width720', 720], ['width1080', 1080], ['width1440', 1440]]) {
   el(id).onclick = () => {
     state.prefs.maxWidth = w;
-    savePrefs();
+    savePreference('maxWidth');
     syncControlsFromState();
     updateExportMeta();
   };
 }
 el('outSingle').onclick = () => {
   state.prefs.exportMode = 'single';
-  savePrefs();
+  savePreference('exportMode');
   syncControlsFromState();
   updateExportMeta();
 };
 el('outSplit').onclick = () => {
   state.prefs.exportMode = 'split';
-  savePrefs();
+  savePreference('exportMode');
   syncControlsFromState();
   updateExportMeta();
 };
@@ -4820,7 +4897,7 @@ function performResetAll() {
   }
   state.images = [];
   state.selectedBox = null;
-  state.draftBox = null;
+  state.draftBoxes = [];
   renderAll();
   showToast(t('toastReset'));
 }
@@ -4878,16 +4955,8 @@ document.addEventListener('keydown', ev => {
     return;
   }
   if ((ev.key === 'Delete' || ev.key === 'Backspace') && !inField && !dialog.open && state.selectedBox) {
-    const sel = state.selectedBox;
-    if (state.images[sel.imgIdx]?.boxes[sel.boxIdx]) {
-      ev.preventDefault();
-      pushUndo();
-      state.images[sel.imgIdx].boxes.splice(sel.boxIdx, 1);
-      state.selectedBox = null;
-      updateBoxBar();
-      updateBoxSummary();
-      schedulePreview();
-    }
+    ev.preventDefault();
+    el('deleteBoxBtn').click();
     return;
   }
   if (ev.key === 'Escape' && !dialog.open && state.selectedBox) {
@@ -4910,13 +4979,15 @@ window.addEventListener('unhandledrejection', showErrorBar);
 el('recoverBtn').onclick = () => {
   try {
     localStorage.removeItem(PREF_KEY);
+    for (const key of Object.keys(DEFAULT_PREFS)) localStorage.removeItem(PREF_KEY + '.' + key);
     localStorage.removeItem(LANG_KEY);
   } catch {}
   state.prefs = { ...DEFAULT_PREFS };
+  state.isSampleSession = false;
   state.images = [];
   state.undoStack = [];
   state.selectedBox = null;
-  state.draftBox = null;
+  state.draftBoxes = [];
   choice = null;
   el('errorBar').hidden = true;
   translate();

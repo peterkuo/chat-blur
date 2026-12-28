@@ -19,7 +19,7 @@ export function offlineHTML() {
     .replace(/<!-- web:head -->[\s\S]*?<!-- \/web:head -->/, () =>
       '<meta name="robots" content="noindex">\n  <style>\n' + read('style.css') + '</style>')
     .replace(/ *<!-- web:install -->[\s\S]*?<!-- \/web:install -->\n/,
-      '    <p data-text="fixedVersion"></p>\n    <p class="more-apps-offline"><span data-text="moreApps"></span> — https://peterkuo.github.io/webApps/</p>\n')
+      '    <p data-text="fixedVersion"></p>\n')
     .replace(/<a href="\.\/LICENSE" dir="ltr">([^<]+)<\/a>/, (_, label) =>
       '<details dir="ltr" lang="en"><summary>' + label + '</summary><pre>' + notice + '</pre></details>')
     .replace('</body>', () => scripts.join('\n') + '\n</body>');

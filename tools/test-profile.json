@@ -1,0 +1,436 @@
+{
+  "schemaVersion": 1,
+  "status": "confirmed",
+  "device": "general",
+  "checkedVersion": "v004",
+  "sources": [
+    {
+      "id": "devices",
+      "kind": "approved",
+      "source": "webapp-kit/design.md",
+      "section": "適用範圍與裝置優先順序",
+      "scope": "一般全裝置工具的共同起點",
+      "reason": "依實際用途確認輸入與支援範圍",
+      "version": "R219 r3"
+    },
+    {
+      "id": "product",
+      "kind": "approved",
+      "source": "AGENTS.md",
+      "section": "本專案特有需求",
+      "scope": "本機處理截圖及輸出",
+      "reason": "半自動遮罩、記憶體限制與截圖隱私",
+      "version": "v003"
+    },
+    {
+      "id": "tasks",
+      "kind": "approved",
+      "source": "README.md",
+      "section": "What it does",
+      "scope": "批次與手動畫框、裁切、重排、復原、輸出",
+      "reason": "跨截圖操作與成品檔案",
+      "version": "v003"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "mask",
+      "name": "匯入、批次遮罩與跨圖畫框、刪除及復原",
+      "sources": [
+        "devices",
+        "product",
+        "tasks"
+      ],
+      "environments": [
+        {
+          "id": "phone",
+          "level": "primary",
+          "mobile": true,
+          "inputs": [
+            "touch"
+          ],
+          "hardware": [],
+          "orientation": "portrait",
+          "css": {
+            "min": [
+              320,
+              568
+            ],
+            "sample": [
+              390,
+              844
+            ],
+            "max": [
+              1024,
+              1366
+            ]
+          },
+          "dpr": [
+            1
+          ],
+          "minimum": "可觸控並讀到結果",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "行動直向操作"
+        },
+        {
+          "id": "landscape",
+          "level": "primary",
+          "mobile": true,
+          "inputs": [
+            "touch",
+            "keyboard"
+          ],
+          "hardware": [],
+          "orientation": "landscape",
+          "css": {
+            "min": [
+              568,
+              320
+            ],
+            "sample": [
+              844,
+              390
+            ],
+            "max": [
+              1366,
+              1024
+            ]
+          },
+          "dpr": [
+            1
+          ],
+          "minimum": "可觸控並讀到結果",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "旋轉後仍可完成操作"
+        },
+        {
+          "id": "desktop",
+          "level": "primary",
+          "mobile": false,
+          "inputs": [
+            "mouse",
+            "keyboard"
+          ],
+          "hardware": [],
+          "orientation": "any",
+          "css": {
+            "min": [
+              640,
+              480
+            ],
+            "sample": [
+              1280,
+              800
+            ],
+            "max": [
+              1920,
+              1080
+            ]
+          },
+          "dpr": [
+            1
+          ],
+          "minimum": "可用滑鼠或鍵盤操作",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "桌面與分割視窗"
+        },
+        {
+          "id": "tablet",
+          "level": "primary",
+          "mobile": true,
+          "inputs": [
+            "touch"
+          ],
+          "hardware": [],
+          "orientation": "portrait",
+          "css": {
+            "min": [
+              768,
+              1024
+            ],
+            "sample": [
+              768,
+              1024
+            ],
+            "max": [
+              768,
+              1024
+            ]
+          },
+          "dpr": [
+            2
+          ],
+          "minimum": "可觸控並讀到結果",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "平板觸控及高像素比畫布"
+        }
+      ]
+    },
+    {
+      "id": "stitch",
+      "name": "裁切及順序調整後檢視與輸出 PNG",
+      "sources": [
+        "devices",
+        "product",
+        "tasks"
+      ],
+      "environments": [
+        {
+          "id": "phone",
+          "level": "primary",
+          "mobile": true,
+          "inputs": [
+            "touch"
+          ],
+          "hardware": [],
+          "orientation": "portrait",
+          "css": {
+            "min": [
+              320,
+              568
+            ],
+            "sample": [
+              390,
+              844
+            ],
+            "max": [
+              1024,
+              1366
+            ]
+          },
+          "dpr": [
+            1
+          ],
+          "minimum": "可觸控並讀到結果",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "行動直向操作"
+        },
+        {
+          "id": "landscape",
+          "level": "primary",
+          "mobile": true,
+          "inputs": [
+            "touch",
+            "keyboard"
+          ],
+          "hardware": [],
+          "orientation": "landscape",
+          "css": {
+            "min": [
+              568,
+              320
+            ],
+            "sample": [
+              844,
+              390
+            ],
+            "max": [
+              1366,
+              1024
+            ]
+          },
+          "dpr": [
+            1
+          ],
+          "minimum": "可觸控並讀到結果",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "旋轉後仍可完成操作"
+        },
+        {
+          "id": "desktop",
+          "level": "primary",
+          "mobile": false,
+          "inputs": [
+            "mouse",
+            "keyboard"
+          ],
+          "hardware": [],
+          "orientation": "any",
+          "css": {
+            "min": [
+              640,
+              480
+            ],
+            "sample": [
+              1280,
+              800
+            ],
+            "max": [
+              1920,
+              1080
+            ]
+          },
+          "dpr": [
+            1
+          ],
+          "minimum": "可用滑鼠或鍵盤操作",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "桌面與分割視窗"
+        },
+        {
+          "id": "tablet",
+          "level": "primary",
+          "mobile": true,
+          "inputs": [
+            "touch"
+          ],
+          "hardware": [],
+          "orientation": "portrait",
+          "css": {
+            "min": [
+              768,
+              1024
+            ],
+            "sample": [
+              768,
+              1024
+            ],
+            "max": [
+              768,
+              1024
+            ]
+          },
+          "dpr": [
+            2
+          ],
+          "minimum": "可觸控並讀到結果",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "平板觸控及高像素比畫布"
+        }
+      ]
+    },
+    {
+      "id": "offline",
+      "name": "離線單檔操作與重開後的圖片及偏好狀態",
+      "sources": [
+        "devices",
+        "product",
+        "tasks"
+      ],
+      "environments": [
+        {
+          "id": "phone",
+          "level": "primary",
+          "mobile": true,
+          "inputs": [
+            "touch"
+          ],
+          "hardware": [],
+          "orientation": "portrait",
+          "css": {
+            "min": [
+              320,
+              568
+            ],
+            "sample": [
+              390,
+              844
+            ],
+            "max": [
+              1024,
+              1366
+            ]
+          },
+          "dpr": [
+            1
+          ],
+          "minimum": "可觸控並讀到結果",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "行動直向操作"
+        },
+        {
+          "id": "landscape",
+          "level": "primary",
+          "mobile": true,
+          "inputs": [
+            "touch",
+            "keyboard"
+          ],
+          "hardware": [],
+          "orientation": "landscape",
+          "css": {
+            "min": [
+              568,
+              320
+            ],
+            "sample": [
+              844,
+              390
+            ],
+            "max": [
+              1366,
+              1024
+            ]
+          },
+          "dpr": [
+            1
+          ],
+          "minimum": "可觸控並讀到結果",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "旋轉後仍可完成操作"
+        },
+        {
+          "id": "desktop",
+          "level": "primary",
+          "mobile": false,
+          "inputs": [
+            "mouse",
+            "keyboard"
+          ],
+          "hardware": [],
+          "orientation": "any",
+          "css": {
+            "min": [
+              640,
+              480
+            ],
+            "sample": [
+              1280,
+              800
+            ],
+            "max": [
+              1920,
+              1080
+            ]
+          },
+          "dpr": [
+            1
+          ],
+          "minimum": "可用滑鼠或鍵盤操作",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "桌面與分割視窗"
+        },
+        {
+          "id": "tablet",
+          "level": "primary",
+          "mobile": true,
+          "inputs": [
+            "touch"
+          ],
+          "hardware": [],
+          "orientation": "portrait",
+          "css": {
+            "min": [
+              768,
+              1024
+            ],
+            "sample": [
+              768,
+              1024
+            ],
+            "max": [
+              768,
+              1024
+            ]
+          },
+          "dpr": [
+            2
+          ],
+          "minimum": "可觸控並讀到結果",
+          "fallback": "保留可讀內容及可用操作",
+          "reason": "平板觸控及高像素比畫布"
+        }
+      ]
+    }
+  ]
+}

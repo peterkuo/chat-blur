@@ -2,7 +2,6 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { isAllowedPreviewFile } from './preview.mjs';
 
 const types = {
@@ -108,6 +107,7 @@ async function checkVisibleButtonsLiveness(page, failures, label = 'liveness') {
 async function checkExtremeLocales(page, failures) {
   const select = page.locator('#language');
   if (!(await select.count())) return 0;
+  if (!await select.isVisible()) await page.click('#help');
   let tested = 0;
   for (const lang of ['de', 'ar']) {
     const hasOpt = await select.evaluate((el, code) => [...el.options].some(o => o.value === code), lang);
@@ -129,7 +129,7 @@ async function checkCorruptStorageResilience(page, failures) {
     try {
       const keys = Object.keys(localStorage);
       for (const k of keys) localStorage.setItem(k, '{corrupt');
-      localStorage.setItem('__smoke_corrupt__', '{corrupt');
+      localStorage.setItem('chat-blur.prefs', '{corrupt');
     } catch { /* ignore restricted storage */ }
   });
   await page.reload({ waitUntil: 'networkidle' });
@@ -164,7 +164,14 @@ async function runBrowserSmoke() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   const url = `http://127.0.0.1:${port}/`;
-  const browser = await playwright.chromium.launch();
+  const browser = await playwright.chromium.launch(process.platform === 'win32' ? { channel: 'chrome' } : {});
+  const deny = { behavior: 'deny' };
+  await (await browser.newBrowserCDPSession()).send('Browser.setDownloadBehavior', deny);
+  async function protectedPage(options) {
+    const page = await browser.newPage({ ...options, acceptDownloads: false });
+    await (await page.context().newCDPSession(page)).send('Page.setDownloadBehavior', deny);
+    return page;
+  }
   const failures = [];
   let checkedButtons = 0;
   let checkedLocales = 0;
@@ -176,7 +183,7 @@ async function runBrowserSmoke() {
 
   try {
     for (const vp of viewports) {
-      const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
+      const page = await protectedPage({ viewport: { width: vp.width, height: vp.height } });
       await attachListenerTracker(page);
       page.on('console', msg => { if (msg.type() === 'error') failures.push(`[${vp.name}] console.error: ${msg.text()}`); });
       page.on('pageerror', err => failures.push(`[${vp.name}] pageerror: ${err.message}`));
@@ -194,12 +201,13 @@ async function runBrowserSmoke() {
     }
 
     const offlinePath = new URL('../offline.html', import.meta.url);
-    if (existsSync(offlinePath)) {
-      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    if (!existsSync(offlinePath)) throw Error('Missing offline.html');
+    {
+      const page = await protectedPage({ viewport: { width: 1280, height: 800 } });
       await attachListenerTracker(page);
       page.on('console', msg => { if (msg.type() === 'error') failures.push(`[offline] console.error: ${msg.text()}`); });
       page.on('pageerror', err => failures.push(`[offline] pageerror: ${err.message}`));
-      await page.goto(pathToFileURL(offlinePath).href, { waitUntil: 'load' });
+      await page.goto(offlinePath.href, { waitUntil: 'load' });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       if (overflow) failures.push('[offline] horizontal overflow detected');
       await checkVisibleButtonsLiveness(page, failures, 'offline-liveness');

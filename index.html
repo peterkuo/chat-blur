@@ -34,7 +34,6 @@
         </span>
       </div>
       <div class="header-actions">
-        <select id="language" aria-label="Language"></select>
         <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
       </div>
     </header>
@@ -276,6 +275,8 @@
       <button id="close" type="submit" class="icon-btn" aria-label="Close">×</button>
     </form>
 
+    <select id="language" aria-label="Language"></select>
+
     <!-- R053: Share button at top of Help for personal privacy utility -->
     <div class="share-box">
       <button id="shareBtn" type="button" class="btn btn-secondary btn-block">
@@ -313,10 +314,11 @@
     <p data-text="installApple"></p>
     <h3>Android</h3>
     <p data-text="installAndroid"></p>
+    <!-- /web:install -->
     <p class="more-apps-row">
       <a id="moreApps" class="more-apps-link" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">Explore more apps by TaiOne ↗</a>
+      <a id="feedback" class="more-apps-link" href="https://peterkuo.github.io/webApps/feedback/?app=chat-blur&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
     </p>
-    <!-- /web:install -->
     <footer>
       <p data-text="author"></p>
       <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>

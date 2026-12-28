@@ -41,7 +41,7 @@ function currentLang() {
 
 function t(key, vars) {
   const dict = messages[currentLang()] || messages.en;
-  let str = dict[key] !== undefined ? dict[key] : (messages.en[key] || key);
+  let str = dict[key] !== undefined ? dict[key] : (messages.en[key] || messages.en.unexpectedError);
   if (vars) {
     for (const [k, v] of Object.entries(vars)) {
       str = str.replaceAll('{' + k + '}', String(v));
@@ -64,10 +64,15 @@ function clamp(num, min, max, fallback) {
 
 function loadPrefs() {
   try {
-    const raw = localStorage.getItem(PREF_KEY);
-    if (!raw) return { ...DEFAULT_PREFS };
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_PREFS };
+    // v003 stored a single object. Keep it as the fallback for untouched keys.
+    const parsed = {};
+    try { Object.assign(parsed, JSON.parse(localStorage.getItem(PREF_KEY))); } catch {}
+    for (const key of Object.keys(DEFAULT_PREFS)) {
+      const raw = localStorage.getItem(PREF_KEY + '.' + key);
+      if (raw !== null) {
+        try { parsed[key] = JSON.parse(raw); } catch {}
+      }
+    }
     const validColors = ['#5e6460', '#252b27', '#e9e7e0', '#2f5243'];
     const validWidths = [720, 1080, 1440];
     return {
@@ -87,22 +92,23 @@ function loadPrefs() {
   }
 }
 
-function savePrefs() {
+function savePreference(key) {
   if (state.isSampleSession) return;
   try {
-    localStorage.setItem(PREF_KEY, JSON.stringify({ ...state.prefs, schemaVersion: SCHEMA_VERSION }));
+    localStorage.setItem(PREF_KEY + '.' + key, JSON.stringify(state.prefs[key]));
   } catch {}
 }
 
 // --- Application State (images strictly in memory, never in storage) ---
 let nextImgId = 1;
+let nextMaskId = 1;
 const state = {
   prefs: loadPrefs(),
   isSampleSession: false,
   images: [], // [{ id, name, w, h, canvas, thumbUrl, cropTop, cropBottom, boxes: [{x,y,w,h}] }]
   toolMode: 'scroll', // 'scroll' | 'draw'
-  selectedBox: null,  // { imgIdx, boxIdx }
-  draftBox: null,     // { imgIdx, x, y, w, h }
+  selectedBox: null,  // shared mask id across all intersected images
+  draftBoxes: [],     // one fragment per intersected image
   undoStack: [],
   layout: [],         // [{ imgIdx, y, h, scale, cropTopPx, cropBottomPx }]
   previewScale: 1
@@ -135,6 +141,8 @@ function pushUndo() {
 function undo() {
   const prev = state.undoStack.pop();
   if (!prev) return;
+  const previousPrefs = state.prefs;
+  const wasSample = state.isSampleSession;
   state.prefs = { ...DEFAULT_PREFS, ...prev.prefs };
   state.isSampleSession = Boolean(prev.isSampleSession);
   state.images = prev.images.map(entry => {
@@ -144,7 +152,11 @@ function undo() {
     return entry.ref;
   });
   state.selectedBox = null;
-  savePrefs();
+  if (!wasSample) {
+    for (const key of Object.keys(DEFAULT_PREFS)) {
+      if (state.prefs[key] !== previousPrefs[key]) savePreference(key);
+    }
+  }
   syncControlsFromState();
   renderAll();
   el('undoBtn').disabled = state.undoStack.length === 0;
@@ -183,6 +195,7 @@ function translate() {
   el('version').textContent = RELEASE + ' · Beta';
   language.options[0].textContent = dict.auto;
   language.value = choice || 'auto';
+  el('feedback').setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?app=chat-blur&lang=' + encodeURIComponent(code));
   for (const id of ['language', 'help', 'close']) {
     const node = el(id);
     if (node) node.setAttribute('aria-label', dict[id]);
@@ -413,10 +426,11 @@ function drawRedactedSlice(targetCtx, item, prefs, drawSelection, selectedBox, d
     const ry0 = Math.max(visTop, r.y);
     const ry1 = Math.min(visBot, r.y + r.h);
     if (ry1 <= ry0) continue;
-    const dx = r.x;
-    const dy = destY + (ry0 - visTop);
-    const dw = r.w;
-    const dh = ry1 - ry0;
+    // Outward rounding avoids a partially transparent row at a scaled edge.
+    const dx = Math.floor(r.x);
+    const dy = destY + Math.floor(ry0) - visTop;
+    const dw = Math.ceil(r.x + r.w) - dx;
+    const dh = Math.ceil(ry1) - Math.floor(ry0);
     const srcRect = {
       x: r.x * fullToSrcX,
       y: ry0 * fullToSrcY,
@@ -426,7 +440,7 @@ function drawRedactedSlice(targetCtx, item, prefs, drawSelection, selectedBox, d
     applyMaskRect(targetCtx, img.canvas, dx, dy, dw, dh, srcRect, prefs, w);
 
     if (drawSelection && r.isManual && selectedBox &&
-        selectedBox.imgIdx === item.imgIdx && selectedBox.boxIdx === r.boxIdx) {
+        img.boxes[r.boxIdx].id === selectedBox.id) {
       targetCtx.strokeStyle = '#9e3d33';
       targetCtx.lineWidth = Math.max(2, w / 280);
       targetCtx.setLineDash([]);
@@ -516,7 +530,7 @@ function renderPreview() {
   ctx.fillRect(0, 0, w, y);
 
   for (const item of state.layout) {
-    drawRedactedSlice(ctx, item, state.prefs, true, state.selectedBox, state.draftBox);
+    drawRedactedSlice(ctx, item, state.prefs, true, state.selectedBox, state.draftBoxes[item.imgIdx]);
   }
 
   // Draw optional preview-only seam guide lines (never exported!)
@@ -581,7 +595,7 @@ function hitTestBox(px, py) {
     const y0 = seg.destY + (b.y * seg.scaledH - seg.cropTopPx);
     const y1 = y0 + b.h * seg.scaledH;
     if (px >= x0 && px <= x1 && py >= y0 && py <= y1) {
-      return { imgIdx: seg.imgIdx, boxIdx: i };
+      return { id: b.id };
     }
   }
   return null;
@@ -589,7 +603,7 @@ function hitTestBox(px, py) {
 
 let dragStart = null;
 canvas.addEventListener('pointerdown', ev => {
-  if (!state.images.length) return;
+  if (!state.images.length || dragStart || ev.button !== 0) return;
   const pt = canvasPoint(ev);
   const hit = hitTestBox(pt.x, pt.y);
 
@@ -611,7 +625,6 @@ canvas.addEventListener('pointerdown', ev => {
   if (!seg) return;
   dragStart = {
     pointerId: ev.pointerId,
-    seg,
     startX: pt.x,
     startY: pt.y,
     hit,
@@ -620,64 +633,70 @@ canvas.addEventListener('pointerdown', ev => {
   try { canvas.setPointerCapture(ev.pointerId); } catch {}
 });
 
-canvas.addEventListener('pointermove', ev => {
-  if (!dragStart || ev.pointerId !== dragStart.pointerId) return;
+// Keep the drag in preview coordinates until intersecting it with each visible
+// image. Normalise against the uncropped source so masks follow later edits.
+function maskFragments(layout, start, end) {
+  const x = Math.min(start.startX, end.x);
+  const w = Math.abs(start.startX - end.x);
+  const top = Math.min(start.startY, end.y);
+  const bottom = Math.max(start.startY, end.y);
+  return layout.map(seg => {
+    const a = Math.max(0, top - seg.destY);
+    const b = Math.min(seg.takeH, bottom - seg.destY);
+    if (b <= a || !w) return null;
+    // Crops round independently at preview and export resolutions. At a seam,
+    // cover the fractional crop boundary as well as the rounded preview edge.
+    let y = (seg.cropTopPx + a) / seg.scaledH;
+    let yEnd = (seg.cropTopPx + b) / seg.scaledH;
+    if (a === 0) y = Math.min(y, seg.img.cropTop / 100);
+    if (b === seg.takeH) yEnd = Math.max(yEnd, 1 - seg.img.cropBottom / 100);
+    return { imgIdx: seg.imgIdx, x: x / seg.w, w: w / seg.w, y, h: yEnd - y };
+  });
+}
+
+function updateDrag(ev) {
   const pt = canvasPoint(ev);
   const dx = Math.abs(pt.x - dragStart.startX);
   const dy = Math.abs(pt.y - dragStart.startY);
   if (dx > 5 || dy > 5) dragStart.moved = true;
-  if (!dragStart.moved) return;
+  if (dragStart.moved) state.draftBoxes = maskFragments(state.layout, dragStart, pt);
+}
 
-  const seg = dragStart.seg;
-  const x0 = Math.max(0, Math.min(dragStart.startX, pt.x));
-  const x1 = Math.min(seg.w, Math.max(dragStart.startX, pt.x));
-  const y0 = Math.max(seg.destY, Math.min(dragStart.startY, pt.y));
-  const y1 = Math.min(seg.destY + seg.takeH, Math.max(dragStart.startY, pt.y));
-
-  state.draftBox = {
-    imgIdx: seg.imgIdx,
-    x: x0 / seg.w,
-    y: (seg.cropTopPx + (y0 - seg.destY)) / seg.scaledH,
-    w: (x1 - x0) / seg.w,
-    h: (y1 - y0) / seg.scaledH
-  };
+canvas.addEventListener('pointermove', ev => {
+  if (dragStart?.pointerId !== ev.pointerId) return;
+  updateDrag(ev);
   schedulePreview();
 });
 
 function finishDrag(ev) {
-  if (!dragStart || ev.pointerId !== dragStart.pointerId) return;
+  if (dragStart?.pointerId !== ev.pointerId) return;
   const info = dragStart;
+  if (ev.type === 'pointerup') updateDrag(ev);
+  const parts = state.draftBoxes.filter(Boolean);
   dragStart = null;
-  try { canvas.releasePointerCapture(ev.pointerId); } catch {}
-
-  if (!info.moved) {
-    state.draftBox = null;
-    state.selectedBox = info.hit;
-    updateBoxBar();
-    schedulePreview();
-    return;
+  state.draftBoxes = [];
+  if (canvas.hasPointerCapture(ev.pointerId)) canvas.releasePointerCapture(ev.pointerId);
+  if (ev.type === 'pointerup') {
+    if (!info.moved) state.selectedBox = info.hit;
+    else if (parts.length) {
+      pushUndo();
+      const id = nextMaskId++;
+      for (const { imgIdx, ...rect } of parts) state.images[imgIdx].boxes.push({ id, ...rect });
+      state.selectedBox = { id };
+    }
   }
-
-  const box = state.draftBox;
-  state.draftBox = null;
-  if (box && box.w >= 0.02 && box.h >= 0.012) {
-    pushUndo();
-    const img = state.images[box.imgIdx];
-    img.boxes.push({
-      x: clamp(box.x, 0, 0.99, 0),
-      y: clamp(box.y, 0, 0.99, 0),
-      w: clamp(box.w, 0.02, 1 - box.x, 0.1),
-      h: clamp(box.h, 0.012, 1 - box.y, 0.05)
-    });
-    state.selectedBox = { imgIdx: box.imgIdx, boxIdx: img.boxes.length - 1 };
-    updateBoxBar();
-    updateBoxSummary();
-  }
+  updateBoxBar();
+  updateBoxSummary();
   schedulePreview();
 }
 
 canvas.addEventListener('pointerup', finishDrag);
 canvas.addEventListener('pointercancel', finishDrag);
+canvas.addEventListener('lostpointercapture', finishDrag);
+
+function maskIds() {
+  return [...new Set(state.images.flatMap(img => img.boxes.map(b => b.id)))];
+}
 
 // --- UI Sync & Rendering ---
 function updateHint() {
@@ -686,16 +705,17 @@ function updateHint() {
 
 function updateBoxBar() {
   const bar = el('boxActionBar');
-  if (!state.selectedBox || !state.images[state.selectedBox.imgIdx]?.boxes[state.selectedBox.boxIdx]) {
+  const index = maskIds().indexOf(state.selectedBox?.id);
+  if (index === -1) {
     bar.hidden = true;
     return;
   }
   bar.hidden = false;
-  el('boxActionLabel').textContent = t('boxSelected', { i: state.selectedBox.boxIdx + 1 });
+  el('boxActionLabel').textContent = t('boxSelected', { i: index + 1 });
 }
 
 function updateBoxSummary() {
-  const total = state.images.reduce((sum, img) => sum + img.boxes.length, 0);
+  const total = maskIds().length;
   el('boxCountVal').textContent = String(total);
   el('clearBoxesBtn').disabled = total === 0;
 }
@@ -1048,7 +1068,7 @@ function decodeImageFile(file) {
 async function ingestFiles(fileList) {
   const files = [...fileList].filter(f => f && f.type && f.type.startsWith('image/'));
   if (!files.length) return;
-  const remaining = MAX_IMAGES - state.images.length;
+  const remaining = state.isSampleSession ? MAX_IMAGES : MAX_IMAGES - state.images.length;
   if (remaining <= 0) {
     showToast(t('toastLimit'));
     return;
@@ -1068,6 +1088,8 @@ async function ingestFiles(fileList) {
   if (added.length) {
     pushUndo();
     if (state.isSampleSession) {
+      state.images = [];
+      state.selectedBox = null;
       state.isSampleSession = false;
       state.prefs = loadPrefs();
     }
@@ -1322,7 +1344,21 @@ async function shareTool() {
     await navigator.clipboard.writeText(PUBLIC_URL);
     showToast(t('toastShared'));
   } catch {
-    showToast(PUBLIC_URL);
+    const field = document.createElement('textarea');
+    field.readOnly = true;
+    field.value = PUBLIC_URL;
+    field.dir = 'ltr';
+    field.setAttribute('aria-label', t('shareTool'));
+    dialog.querySelector('.share-box').append(field);
+    field.select();
+    try {
+      if (document.execCommand('copy')) {
+        field.remove();
+        showToast(t('toastShared'));
+        return;
+      }
+    } catch {}
+    field.addEventListener('blur', () => field.remove(), { once: true });
   }
 }
 
@@ -1373,7 +1409,7 @@ editorLayout.addEventListener('drop', async ev => {
 
 // Clipboard paste import (Ctrl+V / Cmd+V)
 document.addEventListener('paste', async ev => {
-  if (dialog.open) return;
+  if (document.querySelector('dialog[open]') || ev.target.isContentEditable || ev.target.matches?.('input, textarea')) return;
   const cd = ev.clipboardData;
   if (!cd) return;
   const files = [];
@@ -1409,9 +1445,9 @@ el('modeDraw').onclick = () => {
 // Delete selected box
 el('deleteBoxBtn').onclick = () => {
   const sel = state.selectedBox;
-  if (!sel || !state.images[sel.imgIdx]?.boxes[sel.boxIdx]) return;
+  if (!sel || !maskIds().includes(sel.id)) return;
   pushUndo();
-  state.images[sel.imgIdx].boxes.splice(sel.boxIdx, 1);
+  for (const img of state.images) img.boxes = img.boxes.filter(box => box.id !== sel.id);
   state.selectedBox = null;
   updateBoxBar();
   updateBoxSummary();
@@ -1443,7 +1479,7 @@ el('styleMosaic').onclick = () => {
   if (state.prefs.maskStyle === 'mosaic') return;
   pushUndo();
   state.prefs.maskStyle = 'mosaic';
-  savePrefs();
+  savePreference('maskStyle');
   syncControlsFromState();
   schedulePreview();
 };
@@ -1451,7 +1487,7 @@ el('styleSolid').onclick = () => {
   if (state.prefs.maskStyle === 'solid') return;
   pushUndo();
   state.prefs.maskStyle = 'solid';
-  savePrefs();
+  savePreference('maskStyle');
   syncControlsFromState();
   schedulePreview();
 };
@@ -1459,7 +1495,7 @@ el('styleSolid').onclick = () => {
 bindSliderUndo(el('maskSizeRange'), () => {
   state.prefs.mosaicSize = Math.round(clamp(el('maskSizeRange').value, 6, 32, 14));
   el('maskSizeVal').textContent = state.prefs.mosaicSize + ' px';
-  savePrefs();
+  savePreference('mosaicSize');
   schedulePreview();
 });
 
@@ -1469,7 +1505,7 @@ for (const id of ['colorSlate', 'colorInk', 'colorPaper', 'colorPine']) {
     if (state.prefs.solidColor === btn.dataset.color) return;
     pushUndo();
     state.prefs.solidColor = btn.dataset.color;
-    savePrefs();
+    savePreference('solidColor');
     syncControlsFromState();
     schedulePreview();
   };
@@ -1479,7 +1515,7 @@ bindSliderUndo(el('avatarRange'), () => {
   const v = Math.round(clamp(el('avatarRange').value, 0, 28, 0) * 2) / 2;
   state.prefs.avatarPct = v;
   el('avatarVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
-  savePrefs();
+  savePreference('avatarPct');
   schedulePreview();
 });
 
@@ -1487,20 +1523,20 @@ bindSliderUndo(el('headerRange'), () => {
   const v = Math.round(clamp(el('headerRange').value, 0, 22, 0) * 2) / 2;
   state.prefs.headerPct = v;
   el('headerVal').textContent = v.toFixed(v % 1 === 0 ? 0 : 1) + '%';
-  savePrefs();
+  savePreference('headerPct');
   schedulePreview();
 });
 
 el('headerAllChk').onchange = () => {
   pushUndo();
   state.prefs.headerAll = el('headerAllChk').checked;
-  savePrefs();
+  savePreference('headerAll');
   schedulePreview();
 };
 
 el('showGuidesChk').onchange = () => {
   state.prefs.showGuides = el('showGuidesChk').checked;
-  savePrefs();
+  savePreference('showGuides');
   schedulePreview();
 };
 
@@ -1515,20 +1551,20 @@ el('resetCropsBtn').onclick = () => {
 for (const [id, w] of [['width720', 720], ['width1080', 1080], ['width1440', 1440]]) {
   el(id).onclick = () => {
     state.prefs.maxWidth = w;
-    savePrefs();
+    savePreference('maxWidth');
     syncControlsFromState();
     updateExportMeta();
   };
 }
 el('outSingle').onclick = () => {
   state.prefs.exportMode = 'single';
-  savePrefs();
+  savePreference('exportMode');
   syncControlsFromState();
   updateExportMeta();
 };
 el('outSplit').onclick = () => {
   state.prefs.exportMode = 'split';
-  savePrefs();
+  savePreference('exportMode');
   syncControlsFromState();
   updateExportMeta();
 };
@@ -1544,7 +1580,7 @@ function performResetAll() {
   }
   state.images = [];
   state.selectedBox = null;
-  state.draftBox = null;
+  state.draftBoxes = [];
   renderAll();
   showToast(t('toastReset'));
 }
@@ -1602,16 +1638,8 @@ document.addEventListener('keydown', ev => {
     return;
   }
   if ((ev.key === 'Delete' || ev.key === 'Backspace') && !inField && !dialog.open && state.selectedBox) {
-    const sel = state.selectedBox;
-    if (state.images[sel.imgIdx]?.boxes[sel.boxIdx]) {
-      ev.preventDefault();
-      pushUndo();
-      state.images[sel.imgIdx].boxes.splice(sel.boxIdx, 1);
-      state.selectedBox = null;
-      updateBoxBar();
-      updateBoxSummary();
-      schedulePreview();
-    }
+    ev.preventDefault();
+    el('deleteBoxBtn').click();
     return;
   }
   if (ev.key === 'Escape' && !dialog.open && state.selectedBox) {
@@ -1634,13 +1662,15 @@ window.addEventListener('unhandledrejection', showErrorBar);
 el('recoverBtn').onclick = () => {
   try {
     localStorage.removeItem(PREF_KEY);
+    for (const key of Object.keys(DEFAULT_PREFS)) localStorage.removeItem(PREF_KEY + '.' + key);
     localStorage.removeItem(LANG_KEY);
   } catch {}
   state.prefs = { ...DEFAULT_PREFS };
+  state.isSampleSession = false;
   state.images = [];
   state.undoStack = [];
   state.selectedBox = null;
-  state.draftBox = null;
+  state.draftBoxes = [];
   choice = null;
   el('errorBar').hidden = true;
   translate();

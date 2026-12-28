@@ -1004,6 +1004,25 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   }
 }
 
+@media (max-width: 600px) {
+  :root { --top-gap: 10px; }
+  .app-header { flex-wrap: nowrap; }
+  .brand-row { gap: 2px 8px; align-items: center; }
+  .app-title { font-size: 1rem; line-height: 1.15; }
+  .ver-group { font-size: 0.76rem; }
+}
+
+/* In a short window a pinned preview covers most of the controls. */
+@media (max-width: 919px) and (max-height: 560px) {
+  .preview-pane { position: static; }
+}
+@media (max-width: 919px) and (min-height: 561px) {
+  .editor-layout:has(.ctrl-panel :focus-visible, .mobile-tabs :focus-visible) .preview-pane {
+    position: static;
+  }
+}
+.share-box textarea { width: 100%; }
+.more-apps-row a { display: block; padding-block: 10px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
